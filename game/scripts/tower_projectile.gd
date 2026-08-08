@@ -15,6 +15,7 @@ const TRAIL_POINT_INTERVAL_PX := 10.0
 
 const SLOW_PROJECTILE_TEXTURE := preload("res://assets/combat_vfx/projectile_slow_snowball_v2.png")
 const RANGED_PROJECTILE_TEXTURE := preload("res://assets/combat_vfx/projectile_ranged_pea_v2.png")
+const SlowSnowballExplosionScript := preload("res://scripts/slow_snowball_explosion.gd")
 
 var target: Node2D
 var source_type: String = "RANGED"
@@ -113,8 +114,21 @@ func _apply_impact() -> void:
 	rotation = 0.0
 	trail_line.visible = false
 	if _target_remains_on_fired_floor() and target.has_method("receive_turret_hit"):
-		target.call("receive_turret_hit", damage, source_type, cc_duration, cc_value)
+		target.call("receive_turret_hit", damage, source_type, cc_duration, cc_value, tier)
+		if source_type == "SLOW" and tier >= 2:
+			_spawn_slow_explosion()
 	_update_impact_visual()
+
+
+func _spawn_slow_explosion() -> void:
+	var explosion := SlowSnowballExplosionScript.new()
+	get_parent().add_child(explosion)
+	explosion.position = position
+	var floor_y := position.y
+	var monster := target as PrototypeMonster
+	if monster != null:
+		floor_y = monster.position.y + monster.body_bottom_offset_y
+	explosion.setup(fired_floor_index, cc_duration, cc_value, tier, floor_y)
 
 
 func _configure_visual_nodes() -> void:

@@ -13,6 +13,7 @@ const MeleeExecutionEffectScript := preload("res://scripts/melee_execution_effec
 const RangedLaserEffectScript := preload("res://scripts/ranged_laser_effect.gd")
 const DotFireballProjectileScript := preload("res://scripts/dot_fireball_projectile.gd")
 const StunLaneLightningEffectScript := preload("res://scripts/stun_lane_lightning_effect.gd")
+const SlowBlizzardEffectScript := preload("res://scripts/slow_blizzard_effect.gd")
 
 # Tier가 높아질수록 본체가 조금씩 커져 머지 결과를 실루엣만으로도 구분할 수 있다.
 # 이 값은 기존 더미 도형의 반경과 무관한 실제 스프라이트 표시 크기다.
@@ -277,6 +278,14 @@ func _process(delta: float) -> void:
 	cooldown_sec = maxf(0.0, cooldown_sec - delta)
 	if cooldown_sec > 0.0:
 		return
+	if turret_type == "SLOW" and tier >= 4:
+		var blizzard_targets := _select_targets_on_floor()
+		if blizzard_targets.is_empty():
+			return
+		_play_attack_animation()
+		_fire_slow_blizzard(blizzard_targets)
+		cooldown_sec = attack_interval_sec
+		return
 	if turret_type == "RANGED" and tier >= 3:
 		var laser_targets := _select_ranged_front_targets()
 		if laser_targets.is_empty():
@@ -451,7 +460,19 @@ func _spawn_dot_fireball(target: PrototypeMonster) -> void:
 	fireball.setup(target, damage, cc_duration, cc_value, tier)
 
 
-# STUN의 짧은 선딜이 끝나면 Tier별 단일·범위·라인 판정을 실행한다.
+# Tier 4는 기존 사거리·투사체를 대체해 같은 전투층 전체에 즉시 피해와 둔화를 준다.
+func _fire_slow_blizzard(targets: Array[PrototypeMonster]) -> void:
+	for target in targets:
+		if target.move_state != PrototypeMonster.MoveState.DEAD:
+			target.receive_turret_hit(damage, "SLOW", cc_duration, cc_value, tier)
+	var lane_floor_y := targets[0].position.y + targets[0].body_bottom_offset_y
+	var blizzard := SlowBlizzardEffectScript.new()
+	get_parent().add_child(blizzard)
+	blizzard.position = Vector2.ZERO
+	blizzard.setup(lane_floor_y)
+
+
+# STUN 충전이 끝났을 때 표적이 여전히 같은 층·사거리 안에 있으면 낙뢰 히트스캔을 실행한다.
 func _finish_stun_attack() -> void:
 	var target := stun_charge_target as PrototypeMonster
 	stun_charge_target = null
@@ -588,7 +609,7 @@ func _select_targets_in_range() -> Array[PrototypeMonster]:
 	return targets
 
 
-# Tier 3·4 STUN은 기존 수평 사거리를 대체해 같은 전투층의 모든 생존 적을 선택한다.
+# Tier 3·4 STUN과 Tier 4 SLOW는 기존 수평 사거리를 대체해 같은 전투층의 모든 생존 적을 선택한다.
 func _select_targets_on_floor() -> Array[PrototypeMonster]:
 	var targets: Array[PrototypeMonster] = []
 	for node in get_tree().get_nodes_in_group("prototype_monsters"):

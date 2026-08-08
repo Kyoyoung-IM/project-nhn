@@ -112,6 +112,8 @@ var health_bar: ProgressBar
 var stun_remaining_sec: float = 0.0
 var slow_remaining_sec: float = 0.0
 var slow_multiplier: float = 1.0
+var timed_slow_multiplier: float = 1.0
+var persistent_slow_multipliers: Dictionary = {}
 var dot_remaining_sec: float = 0.0
 var dot_tick_damage: float = 0.0
 var dot_tick_cooldown_sec: float = 0.0
@@ -163,6 +165,8 @@ func setup(config: Dictionary, movement_path: PackedVector2Array) -> void:
 	stun_remaining_sec = 0.0
 	slow_remaining_sec = 0.0
 	slow_multiplier = 1.0
+	timed_slow_multiplier = 1.0
+	persistent_slow_multipliers.clear()
 	dot_remaining_sec = 0.0
 	dot_tick_damage = 0.0
 	dot_tick_cooldown_sec = 0.0
@@ -523,8 +527,7 @@ func receive_turret_hit(amount: float, source_type: String, cc_duration: float, 
 		"STUN":
 			apply_stun(cc_duration)
 		"SLOW":
-			slow_remaining_sec = maxf(slow_remaining_sec, cc_duration * boss_factor)
-			slow_multiplier = minf(slow_multiplier, clampf(1.0 - cc_value * boss_factor, 0.2, 1.0))
+			apply_timed_slow(cc_duration, cc_value)
 	_update_status_visuals()
 	_queue_status_redraw()
 
@@ -537,6 +540,38 @@ func apply_stun(duration: float) -> void:
 	stun_remaining_sec = maxf(stun_remaining_sec, duration * boss_factor)
 	_update_status_visuals()
 	_queue_status_redraw()
+
+
+# 투사체·폭발·히트스캔의 시간제 감속과 빙판 접촉 감속을 서로 독립적으로 합성한다.
+func apply_timed_slow(duration: float, value: float) -> void:
+	var boss_factor := 0.5 if monster_type == "BOSS" else 1.0
+	slow_remaining_sec = maxf(slow_remaining_sec, duration * boss_factor)
+	timed_slow_multiplier = minf(timed_slow_multiplier, clampf(1.0 - value * boss_factor, 0.2, 1.0))
+	_refresh_slow_multiplier()
+	_update_status_visuals()
+
+
+func apply_persistent_slow(source_id: int, value: float) -> void:
+	var boss_factor := 0.5 if monster_type == "BOSS" else 1.0
+	persistent_slow_multipliers[source_id] = clampf(1.0 - value * boss_factor, 0.2, 1.0)
+	_refresh_slow_multiplier()
+	_update_status_visuals()
+
+
+func remove_persistent_slow(source_id: int) -> void:
+	persistent_slow_multipliers.erase(source_id)
+	_refresh_slow_multiplier()
+	_update_status_visuals()
+
+
+func _refresh_slow_multiplier() -> void:
+	slow_multiplier = timed_slow_multiplier if slow_remaining_sec > 0.0 else 1.0
+	for persistent_multiplier in persistent_slow_multipliers.values():
+		slow_multiplier = minf(slow_multiplier, float(persistent_multiplier))
+
+
+func _has_active_slow() -> bool:
+	return slow_remaining_sec > 0.0 or not persistent_slow_multipliers.is_empty()
 
 
 func _apply_dot_effect(base_damage: float, duration: float, value: float, source_tier: int) -> void:
@@ -621,13 +656,14 @@ func apply_knockback(distance_px: float) -> void:
 
 # 매 프레임 상태 이상 시간을 감소시키고 DOT의 1초 주기 피해를 처리한다.
 func _process_status_effects(delta: float) -> void:
-	var status_visual_was_active := stun_remaining_sec > 0.0 or slow_remaining_sec > 0.0 or dot_remaining_sec > 0.0
+	var status_visual_was_active := stun_remaining_sec > 0.0 or _has_active_slow() or dot_remaining_sec > 0.0
 	if stun_remaining_sec > 0.0:
 		stun_remaining_sec = maxf(0.0, stun_remaining_sec - delta)
 	if slow_remaining_sec > 0.0:
 		slow_remaining_sec = maxf(0.0, slow_remaining_sec - delta)
 		if slow_remaining_sec <= 0.0:
-			slow_multiplier = 1.0
+			timed_slow_multiplier = 1.0
+			_refresh_slow_multiplier()
 	if dot_remaining_sec > 0.0:
 		dot_remaining_sec = maxf(0.0, dot_remaining_sec - delta)
 		dot_tick_cooldown_sec -= delta
@@ -644,7 +680,7 @@ func _process_status_effects(delta: float) -> void:
 			_update_dot_stack_tint()
 	# 이동은 CanvasItem 변환만 바꾸므로 도형 명령을 다시 만들 필요가 없다. 상태 표시가
 	# 실제로 보이는 동안에만 갱신해 다수 몬스터가 쌓여도 Web 메인 스레드 부하가 증가하지 않게 한다.
-	if status_visual_was_active or stun_remaining_sec > 0.0 or slow_remaining_sec > 0.0 or dot_remaining_sec > 0.0:
+	if status_visual_was_active or stun_remaining_sec > 0.0 or _has_active_slow() or dot_remaining_sec > 0.0:
 		_update_status_visuals()
 		_queue_status_redraw()
 
@@ -679,7 +715,7 @@ func _update_burn_status_visual() -> void:
 func _update_chill_status_visual() -> void:
 	if chill_status_root == null:
 		return
-	chill_status_root.visible = slow_remaining_sec > 0.0 and move_state != MoveState.DEAD
+	chill_status_root.visible = _has_active_slow() and move_state != MoveState.DEAD
 	if not chill_status_root.visible:
 		return
 	var local_visible_size := body_visible_world_size / MONSTER_VISUAL_SCALE
@@ -739,6 +775,9 @@ func _begin_death_animation() -> void:
 	hit_visual_remaining_sec = 0.0
 	stun_remaining_sec = 0.0
 	slow_remaining_sec = 0.0
+	timed_slow_multiplier = 1.0
+	persistent_slow_multipliers.clear()
+	slow_multiplier = 1.0
 	dot_remaining_sec = 0.0
 	dot_tick_damage = 0.0
 	dot_stack_count = 0
