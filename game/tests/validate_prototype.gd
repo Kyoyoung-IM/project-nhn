@@ -338,6 +338,21 @@ func _init() -> void:
 			if attack_bounds.size.x <= 0.0 or attack_bounds.size.y <= 0.0 or attack_bounds.end.x > TowerVisualAssetsScript.ATTACK_FRAME_SIZE.x or attack_bounds.end.y > TowerVisualAssetsScript.ATTACK_FRAME_SIZE.y:
 				_fail("tower attack frame bounds are outside frame 1: %s tier %d" % [turret_type, tier])
 				return
+	# 지속 포탑 불꽃은 본체와 같은 256px 좌표계의 5프레임 시트여야 한다.
+	for tier in range(1, 5):
+		var dot_fx_texture: Texture2D = TowerVisualAssetsScript.dot_fx_texture(tier)
+		var dot_fx_bounds := TowerVisualAssetsScript.dot_fx_visible_bounds(tier)
+		if dot_fx_texture.get_size() != Vector2(
+				TowerVisualAssetsScript.DOT_FX_FRAME_SIZE.x * TowerVisualAssetsScript.DOT_FX_FRAME_COLUMNS,
+				TowerVisualAssetsScript.DOT_FX_FRAME_SIZE.y
+		):
+			_fail("DOT persistent FX must import as a 1280x256 5-frame sheet: tier %d" % tier)
+			return
+		if dot_fx_bounds.size.x <= 0.0 or dot_fx_bounds.size.y <= 0.0 \
+				or dot_fx_bounds.end.x > TowerVisualAssetsScript.DOT_FX_FRAME_SIZE.x \
+				or dot_fx_bounds.end.y > TowerVisualAssetsScript.DOT_FX_FRAME_SIZE.y:
+			_fail("DOT persistent FX bounds must stay inside one 256px frame: tier %d" % tier)
+			return
 	# RANGED Tier 2·3의 두 idle 프레임은 같은 Tier 실루엣이어야 한다. 두 시트의 오른쪽
 	# 프레임이 서로 뒤바뀌어 공격 종료 때 다른 Tier로 보였던 회귀를 폭 차이로 차단한다.
 	var idle_frame_size := Vector2i(TowerVisualAssetsScript.IDLE_FRAME_SIZE)
@@ -370,6 +385,65 @@ func _init() -> void:
 		_fail("tower must return to idle animation after attack frame 4")
 		return
 	animation_probe.free()
+	# DOT 불꽃은 공격 시작·종료와 무관하게 계속 보이고 자체 5프레임을 순환해야 한다.
+	var dot_fx_probe := TowerScript.new() as PrototypeTower
+	get_root().add_child(dot_fx_probe)
+	dot_fx_probe.setup(database.get_turret_data("turretDot1"), 0)
+	if not dot_fx_probe.dot_fx_visual_ready or not dot_fx_probe.dot_fx_sprite.visible \
+			or dot_fx_probe.dot_fx_sprite.hframes != TowerVisualAssetsScript.DOT_FX_FRAME_COLUMNS \
+			or dot_fx_probe.dot_fx_sprite.z_index >= dot_fx_probe.body_sprite.z_index:
+		_fail("DOT persistent FX must bind as a five-frame animation behind the tower body")
+		return
+	var probe_body_bounds := TowerVisualAssetsScript.idle_first_frame_visible_bounds("DOT", 1)
+	var probe_fx_bounds := TowerVisualAssetsScript.dot_fx_visible_bounds(1)
+	var probe_body_top_y := dot_fx_probe.body_sprite.position.y \
+		+ (probe_body_bounds.position.y - TowerVisualAssetsScript.IDLE_FRAME_SIZE.y * 0.5) \
+		* dot_fx_probe.body_sprite.scale.y
+	var probe_fx_bottom_y := dot_fx_probe.dot_fx_sprite.position.y \
+		+ (probe_fx_bounds.end.y - TowerVisualAssetsScript.DOT_FX_FRAME_SIZE.y * 0.5) \
+		* dot_fx_probe.dot_fx_sprite.scale.y
+	if not is_equal_approx(probe_fx_bottom_y, probe_body_top_y + TowerScript.DOT_FX_HEAD_OVERLAP_PX):
+		_fail("DOT persistent FX bottom must slightly overlap the character head")
+		return
+	var probe_fx_idle_position := dot_fx_probe.dot_fx_sprite.position
+	dot_fx_probe.call("_update_idle_animation", TowerScript.IDLE_FRAME_DURATION_SEC + 0.001)
+	var expected_idle_drop: float = TowerScript.DOT_FX_IDLE_SECOND_FRAME_DROP_PX[0] \
+		* dot_fx_probe.body_sprite.scale.y
+	if dot_fx_probe.body_sprite.frame != 1 \
+			or not dot_fx_probe.dot_fx_sprite.position.is_equal_approx(
+				probe_fx_idle_position + Vector2(0.0, expected_idle_drop)
+			):
+		_fail("DOT persistent FX must follow the idle animation head movement")
+		return
+	dot_fx_probe.call("_update_dot_fx_animation", TowerScript.DOT_FX_FRAME_DURATION_SEC + 0.001)
+	if dot_fx_probe.dot_fx_sprite.frame != 1:
+		_fail("DOT persistent FX must advance through its five frames")
+		return
+	dot_fx_probe.call("_play_attack_animation")
+	dot_fx_probe.call("_update_attack_animation", TowerScript.ATTACK_FRAME_DURATION_SEC * 5.0)
+	if not dot_fx_probe.dot_fx_sprite.visible:
+		_fail("DOT persistent FX must remain visible through attack animation changes")
+		return
+	dot_fx_probe.free()
+	var dot_tier_three_probe := TowerScript.new() as PrototypeTower
+	get_root().add_child(dot_tier_three_probe)
+	dot_tier_three_probe.setup(database.get_turret_data("turretDot3"), 0)
+	var tier_three_body_bounds := TowerVisualAssetsScript.idle_first_frame_visible_bounds("DOT", 3)
+	var tier_three_body_top_y := dot_tier_three_probe.body_sprite.position.y \
+		+ (tier_three_body_bounds.position.y - TowerVisualAssetsScript.IDLE_FRAME_SIZE.y * 0.5) \
+		* dot_tier_three_probe.body_sprite.scale.y
+	var tier_three_natural_position := TowerScript._position_visible_bounds_for_size(
+		TowerVisualAssetsScript.DOT_FX_FRAME_SIZE,
+		TowerVisualAssetsScript.dot_fx_visible_bounds(3),
+		Vector2(0.0, tier_three_body_top_y + TowerScript.DOT_FX_HEAD_OVERLAP_PX),
+		dot_tier_three_probe.body_sprite.scale.x
+	)
+	if not dot_tier_three_probe.dot_fx_base_position.is_equal_approx(
+			tier_three_natural_position + TowerScript.DOT_FX_TIER_POSITION_OFFSET_PX[2]
+		):
+		_fail("DOT Tier 3 persistent FX must keep its left-down position adjustment")
+		return
+	dot_tier_three_probe.free()
 	# v7 낮/밤 이미지의 세 전투 플랫폼은 같은 픽셀 행이며 렌더링 추가 변형도 없어야 한다.
 	var night_source_rows := [848.0, 1081.0, 1320.0]
 	var day_target_rows := [848.0, 1081.0, 1320.0]
