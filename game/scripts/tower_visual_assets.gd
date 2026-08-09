@@ -13,6 +13,10 @@ const ATTACK_FRAME_COLUMNS := 2
 const ATTACK_FRAME_ROWS := 2
 const ATTACK_FRAME_COUNT := 4
 const ATTACK_FRAME_SIZE := Vector2(256.0, 256.0)
+const DOT_FX_FRAME_COLUMNS := 5
+const DOT_FX_FRAME_ROWS := 1
+const DOT_FX_FRAME_COUNT := 5
+const DOT_FX_FRAME_SIZE := Vector2(256.0, 256.0)
 
 const BODY_TEXTURES := {
 	"MELEE": [
@@ -113,6 +117,13 @@ const ATTACK_TEXTURE_PATHS := {
 	],
 }
 
+const DOT_FX_TEXTURE_PATHS := [
+	"res://assets/towers/charactor/turretDot_FX/turretDot1_FX.png",
+	"res://assets/towers/charactor/turretDot_FX/turretDot2_FX.png",
+	"res://assets/towers/charactor/turretDot_FX/turretDot3_FX.png",
+	"res://assets/towers/charactor/turretDot_FX/turretDot4_FX.png",
+]
+
 # Web 빌드에서 대기·공격 시트 40장을 시작 시 한꺼번에 디코딩하면 전투 전부터
 # 메모리를 크게 점유한다. 512px 제한으로 임포트하고 실제 배치된 타입·Tier의 시트만
 # 처음 필요할 때 로드해 재사용한다.
@@ -120,6 +131,8 @@ static var idle_texture_cache: Dictionary = {}
 static var idle_texture_requests: Dictionary = {}
 static var attack_texture_cache: Dictionary = {}
 static var attack_texture_requests: Dictionary = {}
+static var dot_fx_texture_cache: Dictionary = {}
+static var dot_fx_texture_requests: Dictionary = {}
 static var last_animation_texture_load_frame: int = -1
 
 # 정지 이미지는 투명 여백 없이 잘려 있으므로 전체 캔버스를 사용한다.
@@ -149,6 +162,15 @@ const ATTACK_FIRST_FRAME_VISIBLE_BOUNDS := {
 	"SLOW": [Rect2(96.5, 112.5, 63, 49.75), Rect2(91.25, 84, 73.5, 88), Rect2(85, 101, 86, 102.75), Rect2(72.25, 78.75, 111.75, 165.75)],
 	"STUN": [Rect2(95.75, 108.25, 64.25, 42.25), Rect2(83.25, 97, 89.5, 62.25), Rect2(58.25, 66.75, 139.25, 122), Rect2(41.5, 47.75, 173, 154)],
 }
+
+# 1280x256으로 임포트한 DOT 지속 불꽃 5프레임 전체의 합집합 불투명 영역이다.
+# 프레임마다 흔들리는 불꽃의 최하단을 본체 머리와 일정하게 맞출 때 사용한다.
+const DOT_FX_VISIBLE_BOUNDS := [
+	Rect2(110.75, 98.5, 34.25, 58.75),
+	Rect2(101.0, 90.0, 53.75, 76.0),
+	Rect2(78.0, 69.0, 99.75, 118.0),
+	Rect2(63.0, 51.0, 130.0, 154.0),
+]
 
 
 static func body_texture(turret_type: String, tier: int) -> Texture2D:
@@ -249,3 +271,44 @@ static func try_get_attack_texture(turret_type: String, tier: int) -> Texture2D:
 static func attack_first_frame_visible_bounds(turret_type: String, tier: int) -> Rect2:
 	var bounds_by_tier: Array = ATTACK_FIRST_FRAME_VISIBLE_BOUNDS.get(turret_type, ATTACK_FIRST_FRAME_VISIBLE_BOUNDS["RANGED"])
 	return bounds_by_tier[clampi(tier - 1, 0, bounds_by_tier.size() - 1)] as Rect2
+
+
+static func dot_fx_texture(tier: int) -> Texture2D:
+	var texture_path := dot_fx_texture_path(tier)
+	if not dot_fx_texture_cache.has(texture_path):
+		dot_fx_texture_cache[texture_path] = load(texture_path) as Texture2D
+		dot_fx_texture_requests.erase(texture_path)
+	return dot_fx_texture_cache[texture_path] as Texture2D
+
+
+static func dot_fx_texture_path(tier: int) -> String:
+	return str(DOT_FX_TEXTURE_PATHS[clampi(tier - 1, 0, DOT_FX_TEXTURE_PATHS.size() - 1)])
+
+
+static func dot_fx_visible_bounds(tier: int) -> Rect2:
+	return DOT_FX_VISIBLE_BOUNDS[clampi(tier - 1, 0, DOT_FX_VISIBLE_BOUNDS.size() - 1)] as Rect2
+
+
+static func request_dot_fx_texture(tier: int) -> void:
+	var texture_path := dot_fx_texture_path(tier)
+	if dot_fx_texture_cache.has(texture_path) or dot_fx_texture_requests.has(texture_path):
+		return
+	dot_fx_texture_requests[texture_path] = true
+
+
+static func try_get_dot_fx_texture(tier: int) -> Texture2D:
+	var texture_path := dot_fx_texture_path(tier)
+	if dot_fx_texture_cache.has(texture_path):
+		return dot_fx_texture_cache[texture_path] as Texture2D
+	if not dot_fx_texture_requests.has(texture_path):
+		request_dot_fx_texture(tier)
+		return null
+	var current_frame := Engine.get_process_frames()
+	if current_frame == last_animation_texture_load_frame:
+		return null
+	last_animation_texture_load_frame = current_frame
+	var texture := load(texture_path) as Texture2D
+	dot_fx_texture_requests.erase(texture_path)
+	if texture != null:
+		dot_fx_texture_cache[texture_path] = texture
+	return texture

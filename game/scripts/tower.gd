@@ -28,6 +28,19 @@ const STUN_HOVER_HEIGHT := 36.0
 # 순서로 0.08초씩 재생한다.
 const IDLE_FRAME_DURATION_SEC := 0.45
 const ATTACK_FRAME_DURATION_SEC := 0.08
+# 지속 포탑의 불꽃은 공격과 무관하게 5프레임을 반복한다.
+const DOT_FX_FRAME_DURATION_SEC := 0.12
+# 본체 뒤의 불꽃 하단이 머리 안쪽으로 살짝 들어가도록 두는 최종 월드 좌표 겹침값이다.
+const DOT_FX_HEAD_OVERLAP_PX := 12.0
+# Tier 3 불꽃만 원본 본체 중심에서 살짝 왼쪽 아래로 보정한다.
+const DOT_FX_TIER_POSITION_OFFSET_PX := [
+	Vector2.ZERO,
+	Vector2.ZERO,
+	Vector2(-10.0, 6.0),
+	Vector2.ZERO,
+]
+# 대기 시트 2번 프레임에서 머리 최상단이 내려가는 양을 256px 임포트 좌표로 보관한다.
+const DOT_FX_IDLE_SECOND_FRAME_DROP_PX := [6.5, 5.5, 5.5, 7.0]
 # STUN 공격의 충전 시간은 피해 밸런스와 분리된 시각 전용 PLACEHOLDER 값이다.
 const STUN_CHARGE_DURATION_SEC := 0.38
 const STUN_TIER_THREE_CHANCE := 0.20
@@ -73,13 +86,18 @@ var upgrade_effect_remaining_sec: float = 0.0
 # 대기 본체와 2x2 공격 시트는 독립 노드로 두고 공격 순간에 표시를 교대한다.
 var body_sprite: Sprite2D
 var attack_sprite: Sprite2D
+var dot_fx_sprite: Sprite2D
 var body_base_position := Vector2.ZERO
+var dot_fx_base_position := Vector2.ZERO
 var idle_animation_elapsed_sec: float = 0.0
 var idle_visual_requested: bool = false
 var idle_visual_ready: bool = false
 var attack_animation_elapsed_sec: float = -1.0
 var attack_visual_requested: bool = false
 var attack_visual_ready: bool = false
+var dot_fx_animation_elapsed_sec: float = 0.0
+var dot_fx_visual_requested: bool = false
+var dot_fx_visual_ready: bool = false
 
 
 # 로더가 만든 내부 설정을 복사하고 해당 층의 터렛 그룹에 등록한다.
@@ -129,6 +147,11 @@ func _refresh_visual_nodes(request_animation_visuals: bool = true) -> void:
 		attack_sprite.name = "AttackSprite"
 		attack_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		add_child(attack_sprite)
+	if dot_fx_sprite == null:
+		dot_fx_sprite = Sprite2D.new()
+		dot_fx_sprite.name = "DotPersistentFxSprite"
+		dot_fx_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		add_child(dot_fx_sprite)
 	body_sprite.texture = TowerVisualAssetsScript.body_texture(turret_type, tier)
 	body_sprite.hframes = 1
 	body_sprite.vframes = 1
@@ -141,19 +164,27 @@ func _refresh_visual_nodes(request_animation_visuals: bool = true) -> void:
 	body_sprite.scale = Vector2.ONE * body_scale
 	body_sprite.z_index = 0
 	attack_sprite.texture = null
-	# Web 메모리 급증을 막기 위해 두 시트 모두 화면 표시 크기에 맞춰 512px로 임포트하며,
-	# 실제 배치된 타입·Tier만 한 프레임에 한 장씩 지연 로드한다.
+	dot_fx_sprite.texture = null
+	dot_fx_sprite.visible = false
+	# Web 메모리 급증을 막기 위해 시트를 프레임당 256px로 임포트하며, 실제 배치된
+	# 타입·Tier만 한 프레임에 한 장씩 지연 로드한다.
 	idle_animation_elapsed_sec = 0.0
 	idle_visual_requested = request_animation_visuals
 	idle_visual_ready = false
 	attack_visual_requested = request_animation_visuals
 	attack_visual_ready = false
+	dot_fx_animation_elapsed_sec = 0.0
+	dot_fx_visual_requested = request_animation_visuals and turret_type == "DOT"
+	dot_fx_visual_ready = false
 	if idle_visual_requested:
 		TowerVisualAssetsScript.request_idle_texture(turret_type, tier)
 	if attack_visual_requested:
 		TowerVisualAssetsScript.request_attack_texture(turret_type, tier)
+	if dot_fx_visual_requested:
+		TowerVisualAssetsScript.request_dot_fx_texture(tier)
 	_try_bind_idle_texture()
 	_try_bind_attack_texture()
+	_try_bind_dot_fx_texture()
 
 
 # 지연 로드된 2프레임 대기 시트로 정지 플레이스홀더를 교체한다.
@@ -179,6 +210,7 @@ func _try_bind_idle_texture() -> void:
 	body_sprite.scale = Vector2.ONE * idle_scale
 	idle_visual_ready = true
 	idle_animation_elapsed_sec = 0.0
+	_align_dot_fx_above_head()
 
 
 # 비동기 로드가 완료된 프레임에서만 공격 시트를 연결해 상점 입력 프레임의 정지를 피한다.
@@ -205,6 +237,49 @@ func _try_bind_attack_texture() -> void:
 	attack_visual_ready = true
 	attack_animation_elapsed_sec = -1.0
 	_set_attack_visual_active(false)
+
+
+# DOT 전용 5프레임 불꽃을 본체와 같은 256px 프레임 좌표계에 맞춘다.
+# 공격 스프라이트와 별개 노드이므로 대기·공격 전환 중에도 계속 표시된다.
+func _try_bind_dot_fx_texture() -> void:
+	if not dot_fx_visual_requested or dot_fx_visual_ready or dot_fx_sprite == null:
+		return
+	var dot_fx_texture := TowerVisualAssetsScript.try_get_dot_fx_texture(tier)
+	if dot_fx_texture == null:
+		return
+	dot_fx_sprite.texture = dot_fx_texture
+	dot_fx_sprite.hframes = TowerVisualAssetsScript.DOT_FX_FRAME_COLUMNS
+	dot_fx_sprite.vframes = TowerVisualAssetsScript.DOT_FX_FRAME_ROWS
+	dot_fx_sprite.frame = 0
+	dot_fx_sprite.z_index = -1
+	dot_fx_sprite.visible = true
+	dot_fx_visual_ready = true
+	dot_fx_animation_elapsed_sec = 0.0
+	_align_dot_fx_above_head()
+
+
+func _align_dot_fx_above_head() -> void:
+	if not dot_fx_visual_ready or dot_fx_sprite == null or body_sprite == null:
+		return
+	var body_bounds: Rect2 = TowerVisualAssetsScript.body_visible_bounds(turret_type, tier)
+	var body_frame_size := body_sprite.texture.get_size() if body_sprite.texture != null else Vector2.ONE
+	if idle_visual_ready:
+		body_bounds = TowerVisualAssetsScript.idle_first_frame_visible_bounds(turret_type, tier)
+		body_frame_size = TowerVisualAssetsScript.IDLE_FRAME_SIZE
+	var body_top_y := body_sprite.position.y \
+		+ (body_bounds.position.y - body_frame_size.y * 0.5) * body_sprite.scale.y
+	var fx_bounds := TowerVisualAssetsScript.dot_fx_visible_bounds(tier)
+	dot_fx_sprite.position = _position_visible_bounds_for_size(
+		TowerVisualAssetsScript.DOT_FX_FRAME_SIZE,
+		fx_bounds,
+		Vector2(0.0, body_top_y + DOT_FX_HEAD_OVERLAP_PX),
+		body_sprite.scale.x
+	)
+	dot_fx_base_position = dot_fx_sprite.position \
+		+ DOT_FX_TIER_POSITION_OFFSET_PX[clampi(tier - 1, 0, DOT_FX_TIER_POSITION_OFFSET_PX.size() - 1)]
+	dot_fx_sprite.position = dot_fx_base_position
+	dot_fx_sprite.scale = body_sprite.scale
+	_update_dot_fx_idle_motion()
 
 
 # 경계 상자의 면적이 지정된 정사각형 면적과 같아지도록 균일 배율을 계산한다.
@@ -244,8 +319,11 @@ func reset_for_wave() -> void:
 	ranged_burst_interval_remaining_sec = 0.0
 	ranged_burst_target = null
 	idle_animation_elapsed_sec = 0.0
+	dot_fx_animation_elapsed_sec = 0.0
 	if body_sprite != null:
 		body_sprite.frame = 0
+	if dot_fx_sprite != null:
+		dot_fx_sprite.frame = 0
 	attack_animation_elapsed_sec = -1.0
 	_set_attack_visual_active(false)
 	_queue_effect_redraw()
@@ -260,8 +338,10 @@ func play_upgrade_effect() -> void:
 func _process(delta: float) -> void:
 	_try_bind_idle_texture()
 	_try_bind_attack_texture()
+	_try_bind_dot_fx_texture()
 	_update_idle_animation(delta)
 	_update_attack_animation(delta)
+	_update_dot_fx_animation(delta)
 	if upgrade_effect_remaining_sec > 0.0:
 		upgrade_effect_remaining_sec = maxf(0.0, upgrade_effect_remaining_sec - delta)
 		_queue_effect_redraw()
@@ -335,6 +415,35 @@ func _update_idle_animation(delta: float) -> void:
 		0,
 		TowerVisualAssetsScript.IDLE_FRAME_COUNT - 1
 	)
+	_update_dot_fx_idle_motion()
+
+
+func _update_dot_fx_idle_motion() -> void:
+	if not dot_fx_visual_ready or dot_fx_sprite == null or body_sprite == null:
+		return
+	if attack_animation_elapsed_sec >= 0.0:
+		dot_fx_sprite.position = dot_fx_base_position
+		return
+	var idle_drop := 0.0
+	if body_sprite.frame == 1:
+		idle_drop = float(DOT_FX_IDLE_SECOND_FRAME_DROP_PX[
+			clampi(tier - 1, 0, DOT_FX_IDLE_SECOND_FRAME_DROP_PX.size() - 1)
+		]) * body_sprite.scale.y
+	dot_fx_sprite.position = dot_fx_base_position + Vector2(0.0, idle_drop)
+
+
+func _update_dot_fx_animation(delta: float) -> void:
+	if not dot_fx_visual_ready or dot_fx_sprite == null:
+		return
+	dot_fx_animation_elapsed_sec = fmod(
+		dot_fx_animation_elapsed_sec + delta,
+		DOT_FX_FRAME_DURATION_SEC * float(TowerVisualAssetsScript.DOT_FX_FRAME_COUNT)
+	)
+	dot_fx_sprite.frame = clampi(
+		int(floor(dot_fx_animation_elapsed_sec / DOT_FX_FRAME_DURATION_SEC)),
+		0,
+		TowerVisualAssetsScript.DOT_FX_FRAME_COUNT - 1
+	)
 
 
 func _play_attack_animation() -> void:
@@ -343,6 +452,7 @@ func _play_attack_animation() -> void:
 	attack_animation_elapsed_sec = 0.0
 	attack_sprite.frame = 0
 	_set_attack_visual_active(true)
+	_update_dot_fx_idle_motion()
 
 
 func _update_attack_animation(delta: float) -> void:
@@ -353,6 +463,7 @@ func _update_attack_animation(delta: float) -> void:
 	if attack_animation_elapsed_sec >= animation_duration:
 		attack_animation_elapsed_sec = -1.0
 		_set_attack_visual_active(false)
+		_update_dot_fx_idle_motion()
 		return
 	attack_sprite.frame = clampi(
 		int(floor(attack_animation_elapsed_sec / ATTACK_FRAME_DURATION_SEC)),
