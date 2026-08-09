@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/title_screen.gd" id="1_script"]
 [ext_resource type="FontFile" path="res://assets/fonts/Jua-Regular.ttf" id="2_font"]
@@ -7,6 +7,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/images/frame_2.png" id="5_panel"]
 [ext_resource type="Texture2D" path="res://assets/ui/images/ribbon.png" id="6_ribbon"]
 [ext_resource type="PackedScene" path="res://scenes/ui/title_credits.tscn" id="7_credits"]
+[ext_resource type="Texture2D" path="res://assets/illustration.png" id="8_illustration"]
 
 [sub_resource type="StyleBoxFlat" id="StyleButtonNormal"]
 bg_color = Color(0, 0, 0, 0)
@@ -54,6 +55,18 @@ offset_top = 70.0
 offset_right = 1760.0
 offset_bottom = 670.0
 mouse_filter = 2
+
+[node name="Illustration" type="TextureRect" parent="IllustrationSlot"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("8_illustration")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="GameStartBackplate" type="NinePatchRect" parent="."]
 layout_mode = 0

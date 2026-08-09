@@ -1,6 +1,6 @@
 extends SceneTree
 
-# 타이틀에는 승인된 플레이어용 버튼 세 개만 노출하고 테스트 환경 진입 제어를 두지 않는지 검증한다.
+# 타이틀에는 승인된 일러스트와 플레이어용 버튼 세 개만 노출하고 테스트 환경 진입 제어를 두지 않는지 검증한다.
 
 const TITLE_SCENE := preload("res://scenes/title_screen.tscn")
 
@@ -15,6 +15,7 @@ func _run() -> void:
 	await process_frame
 
 	var illustration_slot := title.get_node_or_null("IllustrationSlot") as Control
+	var illustration := title.get_node_or_null("IllustrationSlot/Illustration") as TextureRect
 	var game_start_button := title.get_node_or_null("GameStartButton") as Button
 	var options_button := title.get_node_or_null("OptionsButton") as Button
 	var credits_button := title.get_node_or_null("CreditsButton") as Button
@@ -23,13 +24,15 @@ func _run() -> void:
 	var credits_overlay := title.get_node_or_null("TitleCredits") as Control
 	var credits_back_button := title.get_node_or_null("TitleCredits/BackButton") as Button
 	var credits_text := title.get_node_or_null("TitleCredits/CreditsScroll/CreditsText") as RichTextLabel
-	if illustration_slot == null or game_start_button == null or options_button == null or credits_button == null \
+	if illustration_slot == null or illustration == null or game_start_button == null or options_button == null or credits_button == null \
 			or options_overlay == null or back_button == null or credits_overlay == null \
 			or credits_back_button == null or credits_text == null:
 		_fail("title screen editable nodes are incomplete")
 		return
-	if illustration_slot.get_child_count() != 0:
-		_fail("illustration slot must remain empty for the graphic designer artwork")
+	if illustration.texture == null or illustration.texture.resource_path != "res://assets/illustration.png" \
+			or illustration.expand_mode != TextureRect.EXPAND_IGNORE_SIZE \
+			or illustration.stretch_mode != TextureRect.STRETCH_KEEP_ASPECT_CENTERED:
+		_fail("title illustration must fill its slot with centered 16:9 artwork without cropping")
 		return
 	var visible_root_buttons: Array[Button] = []
 	for child in title.get_children():
