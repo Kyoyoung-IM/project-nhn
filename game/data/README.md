@@ -17,7 +17,7 @@
 - 몬스터: `displayName`, `colorHex`
 - Define: `shopCardCount`, `rngSeed` (`rngSeed`는 자동 테스트와 `--shop-seed=<숫자>` 디버그 재현에만 사용)
 
-2026-08-09 읽기 전용 원본의 다섯 시트(`define`, `turret`, `monster`, `spawntable`, `shopGacha`)를 다시 대조했다. `waveTimeSec`과 `rerollPlusCost`, 터렛 공격 주기, 몬스터 체력·보상 골드를 최신 값으로 갱신했다. `SpawnTable`, `ShopGacha`와 `totalWaveCount=4`는 유지된다. 재대조 과정에서 잠시 헤더 밖에 있던 `tank1`의 `1890`은 원본의 정식 `baseHp` 컬럼으로 정리된 상태를 반영했다.
+2026-08-09 읽기 전용 원본의 다섯 시트(`define`, `turret`, `monster`, `spawntable`, `shopGacha`)를 다시 대조했다. `waveTimeSec`과 `rerollPlusCost`, 터렛 공격 주기·피해량, 몬스터 체력·보상 골드를 최신 값으로 갱신했다. `SpawnTable`, `ShopGacha`와 `totalWaveCount=4`는 유지된다. 재대조 과정에서 잠시 헤더 밖에 있던 `tank1`의 `1890`은 원본의 정식 `baseHp` 컬럼으로 정리된 상태를 반영했다.
 
 `failAllowedMonster`는 원본 컬럼 호환을 위해 보존하지만 현재 게임 오버 판정에는 사용하지 않는다.
 

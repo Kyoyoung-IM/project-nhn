@@ -32,6 +32,9 @@ const EXPECTED_TURRET_ATTACK_INTERVALS := {
 	"turretMelee3": 1.0, "turretMelee4": 1.0,
 	"turretStun2": 5.0, "turretStun3": 10.0, "turretStun4": 20.0,
 }
+const EXPECTED_TURRET_DAMAGE := {
+	"turretRanged3": 20.0, "turretRanged4": 30.0,
+}
 
 
 # 모든 테이블의 구문·참조를 검사하고 필수 프로토타입 오브젝트를 조회한다.
@@ -103,6 +106,11 @@ func _init() -> void:
 		var actual_interval := float(database.get_turret_data(turret_id).get("attack_interval_sec", -1.0))
 		if not is_equal_approx(actual_interval, float(EXPECTED_TURRET_ATTACK_INTERVALS[turret_id])):
 			_fail("turret attackspeed must match the updated source value: %s" % turret_id)
+			return
+	for turret_id in EXPECTED_TURRET_DAMAGE:
+		var actual_damage := float(database.get_turret_data(turret_id).get("damage", -1.0))
+		if not is_equal_approx(actual_damage, float(EXPECTED_TURRET_DAMAGE[turret_id])):
+			_fail("turret damage must match the updated source value: %s" % turret_id)
 			return
 	for monster_id in EXPECTED_MONSTER_IDS:
 		var monster := database.get_monster_data(monster_id)
