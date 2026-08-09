@@ -15,6 +15,9 @@ const DotFireballProjectileScript := preload("res://scripts/dot_fireball_project
 const DotDeathExplosionScript := preload("res://scripts/dot_death_explosion.gd")
 const TowerHitEffectScript := preload("res://scripts/tower_hit_effect.gd")
 const StunLaneLightningEffectScript := preload("res://scripts/stun_lane_lightning_effect.gd")
+const SlowSnowballExplosionScript := preload("res://scripts/slow_snowball_explosion.gd")
+const SlowIcePatchScript := preload("res://scripts/slow_ice_patch.gd")
+const SlowBlizzardEffectScript := preload("res://scripts/slow_blizzard_effect.gd")
 
 # 읽기 전용 데이터 테이블의 대표 오브젝트 ID다. 원본 오탈자 spped1도 그대로 보존한다.
 const EXPECTED_TURRET_IDS := ["turretMelee1", "turretDot1", "turretStun1", "turretSlow1", "turretRanged1"]
@@ -140,6 +143,9 @@ func _init() -> void:
 		StunLaneLightningEffectScript.BLUE_TEXTURE,
 		StunLaneLightningEffectScript.PURPLE_TEXTURE,
 		MonsterScript.STUN_STATUS_TEXTURE,
+		SlowSnowballExplosionScript.EXPLOSION_TEXTURE,
+		SlowIcePatchScript.ICE_TEXTURE,
+		SlowBlizzardEffectScript.PARTICLE_TEXTURE,
 	]
 	for combat_vfx_texture in combat_vfx_textures:
 		if combat_vfx_texture == null or combat_vfx_texture.get_width() <= 0 or combat_vfx_texture.get_height() <= 0:

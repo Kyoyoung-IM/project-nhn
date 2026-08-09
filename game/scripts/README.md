@@ -49,3 +49,4 @@ JSON은 문법상 주석을 지원하지 않는다. 데이터 컬럼과 프로�
 - `--auto-test-battlefield-overview`: 지상과 B1~B3 접지선이 한 화면에 들어오고, 휠·위/아래 방향키 입력 후에도 고정 전체 뷰가 유지되는지 검사한다.
 - `--auto-test-wave-features`: 일반 몬스터 처치 후 밤 유지, `waveTimeSec` 종료 시 잔존 적을 유지한 다음 웨이브 즉시 시작, 마지막 보스 웨이브와 누적 잔존 적 전멸 후 승리를 검사한다.
 - `--auto-test-attack-styles`: MELEE 할퀴기 히트스캔, DOT 화염·화상, SLOW 눈덩이·둔화, RANGED 콩알, STUN 선딜·낙뢰·기절 분기를 검사한다.
+- `game/tests/validate_slow_tier_progression.gd`: SLOW Tier 1 단일 눈덩이, Tier 2 범위 폭발 둔화, Tier 3 접촉 중에만 유지되는 빙판과 Tier 4 라인 전체 눈보라 히트스캔을 검사한다.

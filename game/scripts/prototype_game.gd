@@ -2050,7 +2050,10 @@ func _clear_monsters() -> void:
 
 # 테스트 웨이브 점프 시 이전 대상에 연결된 투사체·화염방사·피격 잔상을 함께 정리한다.
 func _clear_transient_combat_effects() -> void:
-	for group_name in ["tower_projectiles", "tower_flamethrowers", "tower_hit_effects"]:
+	for group_name in [
+		"tower_projectiles", "tower_flamethrowers", "tower_hit_effects",
+		"slow_snowball_explosions", "slow_ice_patches", "slow_blizzard_effects",
+	]:
 		for effect in get_tree().get_nodes_in_group(group_name):
 			if is_instance_valid(effect):
 				effect.queue_free()
