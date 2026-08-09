@@ -18,12 +18,12 @@ const TOWER_SLOT_SCENE := preload("res://scenes/entities/tower_slot.tscn")
 const REFERENCE_VIEWPORT_SIZE := Vector2(1920.0, 1080.0)
 
 # 터렛·몬스터 같은 전투 오브젝트만 상점 위에서 자르고, 배경은 별도 층에서 화면 전체에 표시한다.
-const BATTLEFIELD_ENTITY_VIEW_HEIGHT := 770.0
+const BATTLEFIELD_ENTITY_VIEW_HEIGHT := 795.0
 # 최초 16:9 초안과 같은 층 간격으로 지상과 B1~B3를 한 화면에 모두 보여주는 고정 균일 배율이다.
 const BATTLEFIELD_OVERVIEW_SCALE := 0.37
 const BATTLEFIELD_OVERVIEW_UNIFORM_SCALE := Vector2(BATTLEFIELD_OVERVIEW_SCALE, BATTLEFIELD_OVERVIEW_SCALE)
 const BATTLEFIELD_OVERVIEW_HORIZONTAL_INSET := REFERENCE_VIEWPORT_SIZE.x * (1.0 - BATTLEFIELD_OVERVIEW_SCALE) * 0.5
-const BATTLEFIELD_OVERVIEW_GROUND_SCREEN_Y := 170.0
+const BATTLEFIELD_OVERVIEW_GROUND_SCREEN_Y := 230.462
 # 슬롯 중심 간격 240px의 절반까지 드롭을 허용해 조작 여유를 넓히되 이웃 슬롯 판정은 겹치지 않게 한다.
 const TOWER_SLOT_DROP_RADIUS := 120.0
 # 플레이어가 전투 중 선택할 수 있는 게임 진행 배속이다.
@@ -722,9 +722,8 @@ func _build_battlefield() -> void:
 	# 기준 화면 안에서는 상점 카드 사이까지 배경이 끊김 없이 이어진다.
 	battlefield_background = BattlefieldWorldScript.new() as PrototypeBattlefieldWorld
 	battlefield_background.night_visual_amount = night_visual_amount
-	battlefield_background.horizontal_extension_px = BATTLEFIELD_OVERVIEW_HORIZONTAL_INSET / BATTLEFIELD_OVERVIEW_SCALE
-	battlefield_background.scale = BATTLEFIELD_OVERVIEW_UNIFORM_SCALE
-	battlefield_background.position = _battlefield_overview_position()
+	battlefield_background.scale = Vector2.ONE
+	battlefield_background.position = Vector2.ZERO
 	battlefield_background_clip.add_child(battlefield_background)
 
 	# 슬롯·터렛·몬스터는 상점 카드 뒤로 내려가지 않도록 기존 전장 높이에서만 표시한다.
@@ -1775,15 +1774,14 @@ func _tower_slot_layout_is_valid() -> bool:
 func _run_battlefield_overview_automated_test() -> void:
 	var expected_position := _battlefield_overview_position()
 	var fixed_position_valid := battlefield_world.position == expected_position \
-		and battlefield_background.position == expected_position
+		and battlefield_background.position == Vector2.ZERO
 	# 배경·몬스터·터렛의 부모에 같은 X/Y 배율을 적용해 어떤 이미지도 찌그러뜨리지 않는다.
 	var uniform_scale_valid := battlefield_world.scale == BATTLEFIELD_OVERVIEW_UNIFORM_SCALE \
-		and battlefield_background.scale == BATTLEFIELD_OVERVIEW_UNIFORM_SCALE \
+		and battlefield_background.scale == Vector2.ONE \
 		and is_equal_approx(battlefield_world.scale.x, battlefield_world.scale.y) \
 		and is_equal_approx(battlefield_background.scale.x, battlefield_background.scale.y) \
 		and is_equal_approx(battlefield_world.position.x, BATTLEFIELD_OVERVIEW_HORIZONTAL_INSET) \
-		and is_equal_approx(battlefield_background.position.x, BATTLEFIELD_OVERVIEW_HORIZONTAL_INSET) \
-		and is_equal_approx(battlefield_background.horizontal_extension_px * BATTLEFIELD_OVERVIEW_SCALE, BATTLEFIELD_OVERVIEW_HORIZONTAL_INSET)
+		and is_equal_approx(battlefield_background.position.x, 0.0)
 	var reference_frame_clipped := battlefield_background_clip.clip_contents and battlefield_background_clip.size == REFERENCE_VIEWPORT_SIZE
 	# 지상과 세 전투층이 오른쪽 화면 밖에서 시작해 왼쪽 화면 밖에서 끝나는지 확인한다.
 	var route_points := battlefield_layout.get_monster_path_points()
@@ -1822,7 +1820,7 @@ func _run_battlefield_overview_automated_test() -> void:
 	arrow_event.pressed = true
 	_input(arrow_event)
 	var navigation_removed := battlefield_world.position == expected_position \
-		and battlefield_background.position == expected_position
+		and battlefield_background.position == Vector2.ZERO
 	# 지상 등장 애니메이션 중간에도 스케일된 몸체의 발끝은 경로 접촉선에 고정돼야 한다.
 	var spawn_test_monster := MONSTER_SCENE.instantiate() as PrototypeMonster
 	spawn_test_monster.setup(database.get_monster_data("normal1"), movement_path)

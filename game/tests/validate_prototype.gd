@@ -444,14 +444,18 @@ func _init() -> void:
 		_fail("DOT Tier 3 persistent FX must keep its left-down position adjustment")
 		return
 	dot_tier_three_probe.free()
-	# v7 낮/밤 이미지의 세 전투 플랫폼은 같은 픽셀 행이며 렌더링 추가 변형도 없어야 한다.
-	var night_source_rows := [848.0, 1081.0, 1320.0]
-	var day_target_rows := [848.0, 1081.0, 1320.0]
-	for row_index in night_source_rows.size():
-		var aligned_row: float = BattlefieldWorldScript.NIGHT_VERTICAL_OFFSET_SOURCE_PX + night_source_rows[row_index] * BattlefieldWorldScript.NIGHT_VERTICAL_SCALE
-		if absf(aligned_row - day_target_rows[row_index]) > 1.25:
-			_fail("night background alignment drifted at platform %d" % (row_index + 1))
-			return
+	# 새 낮/밤 16:9 원본의 크기와 네 발판 행은 완전히 같아야 한다.
+	var day_background := load("res://assets/backgrounds/bg.png") as Texture2D
+	var night_background := load("res://assets/backgrounds/bg_night.png") as Texture2D
+	if day_background == null or night_background == null \
+			or day_background.get_size() != BattlefieldWorldScript.BACKGROUND_SOURCE_SIZE \
+			or night_background.get_size() != BattlefieldWorldScript.BACKGROUND_SOURCE_SIZE:
+		_fail("day/night backgrounds must share the 1774x998 source size")
+		return
+	var expected_platform_rows := [213.0, 383.0, 556.0, 725.0]
+	if BattlefieldWorldScript.PLATFORM_SOURCE_ROWS != expected_platform_rows:
+		_fail("16:9 background platform rows drifted")
+		return
 
 	print("Prototype data validation passed.")
 	quit(0)

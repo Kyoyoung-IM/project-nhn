@@ -25,32 +25,32 @@ gizmo_extents = 28.0
 editor_description = "고정 전체 뷰 화면 X -60 바깥에서 B1 입구로 이동하는 연출이 시작되는 위치입니다."
 
 [node name="04_B1Entry" type="Marker2D" parent="MonsterRoute"]
-position = Vector2(3717, 1862)
+position = Vector2(3717, 1833.273)
 gizmo_extents = 28.0
 editor_description = "B1 화면 밖 오른쪽 진입 위치입니다."
 
 [node name="05_B1Exit" type="Marker2D" parent="MonsterRoute"]
-position = Vector2(-1797, 1862)
+position = Vector2(-1797, 1833.273)
 gizmo_extents = 28.0
 editor_description = "B1 화면 밖 왼쪽 출구 및 B2 이동 연출 시작 위치입니다."
 
 [node name="06_B2Entry" type="Marker2D" parent="MonsterRoute"]
-position = Vector2(3717, 2398)
+position = Vector2(3717, 2339.321)
 gizmo_extents = 28.0
 editor_description = "B2 화면 밖 오른쪽 진입 위치입니다."
 
 [node name="07_B2Exit" type="Marker2D" parent="MonsterRoute"]
-position = Vector2(-1797, 2398)
+position = Vector2(-1797, 2339.321)
 gizmo_extents = 28.0
 editor_description = "B2 화면 밖 왼쪽 출구 및 B3 이동 연출 시작 위치입니다."
 
 [node name="08_B3Entry" type="Marker2D" parent="MonsterRoute"]
-position = Vector2(3717, 2916)
+position = Vector2(3717, 2833.669)
 gizmo_extents = 28.0
 editor_description = "B3 화면 밖 오른쪽 진입 위치입니다."
 
 [node name="09_DefeatPoint" type="Marker2D" parent="MonsterRoute"]
-position = Vector2(-1797, 2916)
+position = Vector2(-1797, 2833.669)
 gizmo_extents = 34.0
 editor_description = "몬스터가 B3 화면 밖 왼쪽에 도달하면 패배하는 최심부 위치입니다. 별도 코어 그래픽은 없습니다."
 
@@ -58,7 +58,7 @@ editor_description = "몬스터가 B3 화면 밖 왼쪽에 도달하면 패배�
 editor_description = "각 층 노드를 이동하면 그 층의 슬롯 5개가 함께 이동합니다. 개별 Marker2D로 슬롯 위치를 따로 조정할 수도 있습니다."
 
 [node name="B1" type="Node2D" parent="TowerSlots"]
-position = Vector2(0, 1762)
+position = Vector2(0, 1733.273)
 editor_description = "B1 타워 설치 위치 5개입니다."
 
 [node name="Slot1" type="Marker2D" parent="TowerSlots/B1"]
@@ -82,7 +82,7 @@ position = Vector2(1219, 0)
 gizmo_extents = 24.0
 
 [node name="B2" type="Node2D" parent="TowerSlots"]
-position = Vector2(0, 2298)
+position = Vector2(0, 2239.321)
 editor_description = "B2 타워 설치 위치 5개입니다."
 
 [node name="Slot1" type="Marker2D" parent="TowerSlots/B2"]
@@ -106,7 +106,7 @@ position = Vector2(1219, 0)
 gizmo_extents = 24.0
 
 [node name="B3" type="Node2D" parent="TowerSlots"]
-position = Vector2(0, 2816)
+position = Vector2(0, 2733.669)
 editor_description = "B3 타워 설치 위치 5개입니다."
 
 [node name="Slot1" type="Marker2D" parent="TowerSlots/B3"]
