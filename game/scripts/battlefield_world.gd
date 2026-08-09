@@ -7,23 +7,19 @@ extends Node2D
 const DAY_ENVIRONMENT_BACKGROUND := preload("res://assets/backgrounds/bg.png")
 const NIGHT_ENVIRONMENT_BACKGROUND := preload("res://assets/backgrounds/bg_night.png")
 
-# 세로형 낮·밤 원본을 화면 폭에 맞춰 가로·세로 동일한 배율로 확대한다.
-# 전체 뷰는 확대된 한 장의 배경을 다시 균일 축소하므로 플랫폼과 원형 요소가 찌그러지지 않는다.
-const REFERENCE_VIEWPORT_WIDTH := 1920.0
-const BACKGROUND_SOURCE_SIZE := Vector2(887.0, 1774.0)
-const BACKGROUND_UNIFORM_SCALE := REFERENCE_VIEWPORT_WIDTH / BACKGROUND_SOURCE_SIZE.x
-const BATTLEFIELD_EXTENDED_HEIGHT := BACKGROUND_SOURCE_SIZE.y * BACKGROUND_UNIFORM_SCALE
+# 새 낮·밤 원본은 사실상 16:9이므로 1920×1080 화면에 직접 균일 확대한다.
+# 원본의 0.02% 미만 비율 차이는 세로 중앙 크롭으로 흡수해 배경을 찌그러뜨리지 않는다.
+const REFERENCE_VIEWPORT_SIZE := Vector2(1920.0, 1080.0)
+const BACKGROUND_SOURCE_SIZE := Vector2(1774.0, 998.0)
+const BACKGROUND_UNIFORM_SCALE := maxf(
+	REFERENCE_VIEWPORT_SIZE.x / BACKGROUND_SOURCE_SIZE.x,
+	REFERENCE_VIEWPORT_SIZE.y / BACKGROUND_SOURCE_SIZE.y
+)
+const BACKGROUND_DRAW_SIZE := BACKGROUND_SOURCE_SIZE * BACKGROUND_UNIFORM_SCALE
+const BACKGROUND_DRAW_OFFSET := (REFERENCE_VIEWPORT_SIZE - BACKGROUND_DRAW_SIZE) * 0.5
 
-# 낮/밤 원본은 같은 플랫폼 구도이므로 같은 좌표·배율로 그려 추가 변형을 금지한다.
-const NIGHT_VERTICAL_SCALE := 1.0
-const NIGHT_VERTICAL_OFFSET_SOURCE_PX := 0.0
-
-# 균일 축소 전체 뷰가 만드는 좌우 여백은 원본 가장자리 일부를 같은 배율로 거울 연장해 채운다.
-# 원본 전체를 가로로 늘리지 않으므로 배경의 종횡비와 플랫폼 비율은 유지된다.
-var horizontal_extension_px: float = 0.0:
-	set(value):
-		horizontal_extension_px = maxf(0.0, value)
-		queue_redraw()
+# 낮/밤 원본에서 실제로 캐릭터 발이 닿는 지상·B1·B2·B3 발판 상단 행이다.
+const PLATFORM_SOURCE_ROWS := [213.0, 383.0, 556.0, 725.0]
 
 # 낮 0.0과 밤 1.0 사이의 배경 교차 페이드 값이다.
 var night_visual_amount: float = 0.0:
@@ -38,12 +34,11 @@ func _draw() -> void:
 		_draw_aligned_night_background(Color(1.0, 1.0, 1.0, night_visual_amount))
 
 
-# 전체 세로형 원본을 한 번에 균일 축척해 소품과 지형의 원래 비율을 유지한다.
+# 16:9 원본 전체를 기준 화면에 균일 확대하고 중앙 정렬한다.
 func _draw_environment_background(texture: Texture2D, modulation: Color) -> void:
-	_draw_horizontal_edge_extensions(texture, modulation)
 	draw_texture_rect(
 		texture,
-		Rect2(0.0, 0.0, REFERENCE_VIEWPORT_WIDTH, BATTLEFIELD_EXTENDED_HEIGHT),
+		Rect2(BACKGROUND_DRAW_OFFSET, BACKGROUND_DRAW_SIZE),
 		false,
 		modulation
 	)
@@ -51,39 +46,9 @@ func _draw_environment_background(texture: Texture2D, modulation: Color) -> void
 
 # 밤 배경은 낮과 동일 좌표계로 그려 교차 페이드 중에도 플랫폼이 움직이지 않게 한다.
 func _draw_aligned_night_background(modulation: Color) -> void:
-	_draw_horizontal_edge_extensions(NIGHT_ENVIRONMENT_BACKGROUND, modulation)
 	draw_texture_rect(
 		NIGHT_ENVIRONMENT_BACKGROUND,
-		Rect2(0.0, 0.0, REFERENCE_VIEWPORT_WIDTH, BATTLEFIELD_EXTENDED_HEIGHT),
+		Rect2(BACKGROUND_DRAW_OFFSET, BACKGROUND_DRAW_SIZE),
 		false,
 		modulation
 	)
-
-
-# 원본의 좌우 끝 조각을 원본과 동일한 균일 배율로 그린 뒤 수평 반전해 중앙 이미지와 이음새를 맞춘다.
-func _draw_horizontal_edge_extensions(texture: Texture2D, modulation: Color) -> void:
-	if horizontal_extension_px <= 0.0:
-		return
-	var source_extension_width := horizontal_extension_px / BACKGROUND_UNIFORM_SCALE
-	var source_height := BACKGROUND_SOURCE_SIZE.y
-
-	# 왼쪽: 원본 x=0이 중앙 이미지의 x=0 이음새에 그대로 닿도록 바깥쪽으로 반전한다.
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(-1.0, 1.0))
-	draw_texture_rect_region(
-		texture,
-		Rect2(0.0, 0.0, horizontal_extension_px, BATTLEFIELD_EXTENDED_HEIGHT),
-		Rect2(0.0, 0.0, source_extension_width, source_height),
-		modulation
-	)
-
-	# 오른쪽: 원본 마지막 픽셀이 중앙 이미지의 오른쪽 이음새에 닿도록 같은 방식으로 반전한다.
-	var right_source_x := BACKGROUND_SOURCE_SIZE.x - source_extension_width
-	var right_draw_x := REFERENCE_VIEWPORT_WIDTH - horizontal_extension_px
-	draw_set_transform(Vector2(REFERENCE_VIEWPORT_WIDTH * 2.0, 0.0), 0.0, Vector2(-1.0, 1.0))
-	draw_texture_rect_region(
-		texture,
-		Rect2(right_draw_x, 0.0, horizontal_extension_px, BATTLEFIELD_EXTENDED_HEIGHT),
-		Rect2(right_source_x, 0.0, source_extension_width, source_height),
-		modulation
-	)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
