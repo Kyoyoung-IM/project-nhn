@@ -23,10 +23,14 @@ const SlowBlizzardEffectScript := preload("res://scripts/slow_blizzard_effect.gd
 const EXPECTED_TURRET_IDS := ["turretMelee1", "turretDot1", "turretStun1", "turretSlow1", "turretRanged1"]
 const EXPECTED_MONSTER_IDS := ["normal1", "spped1", "tank1", "boss1"]
 const EXPECTED_MONSTER_BALANCE := {
-	"normal1": [105, 4], "normal2": [2835, 4],
-	"spped1": [315, 4], "spped2": [2126, 4],
-	"tank1": [945, 4], "tank2": [5670, 4],
-	"boss1": [3780, 50],
+	"normal1": [170, 1], "normal2": [7000, 1],
+	"spped1": [400, 1], "spped2": [5250, 1],
+	"tank1": [1890, 1], "tank2": [35000, 1],
+	"boss1": [7560, 50],
+}
+const EXPECTED_TURRET_ATTACK_INTERVALS := {
+	"turretMelee3": 1.0, "turretMelee4": 1.0,
+	"turretStun2": 5.0, "turretStun3": 10.0, "turretStun4": 20.0,
 }
 
 
@@ -95,6 +99,11 @@ func _init() -> void:
 				if current_turret.is_empty():
 					_fail("turret merge chain is missing next data: %s" % next_turret_id)
 					return
+	for turret_id in EXPECTED_TURRET_ATTACK_INTERVALS:
+		var actual_interval := float(database.get_turret_data(turret_id).get("attack_interval_sec", -1.0))
+		if not is_equal_approx(actual_interval, float(EXPECTED_TURRET_ATTACK_INTERVALS[turret_id])):
+			_fail("turret attackspeed must match the updated source value: %s" % turret_id)
+			return
 	for monster_id in EXPECTED_MONSTER_IDS:
 		var monster := database.get_monster_data(monster_id)
 		if monster.is_empty() or float(monster.get("max_hp", 0.0)) <= 0.0:
