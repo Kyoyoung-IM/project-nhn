@@ -115,13 +115,13 @@
     },
     {
       "turretId": "turretRanged3", "type": "RANGED", "nextTurretId": "turretRanged4", "isShop": false,
-      "basePrice": -1, "damage": 90.0, "attackspeed": 0.5, "range": 2.0, "rangeValue": 0.0,
+      "basePrice": -1, "damage": 20.0, "attackspeed": 0.5, "range": 2.0, "rangeValue": 0.0,
       "ccDuration": 0.0, "ccValue": 0.0, "vfxResource": "vfx_turretRanged3", "turretResource": "resource_turretRanged3",
       "prototypeExtensions": {"displayName": "원거리 포탑 III", "colorHex": "ffe17a", "tier": 3}
     },
     {
       "turretId": "turretRanged4", "type": "RANGED", "nextTurretId": "-1", "isShop": false,
-      "basePrice": -1, "damage": 135.0, "attackspeed": 0.5, "range": 2.0, "rangeValue": 0.0,
+      "basePrice": -1, "damage": 30.0, "attackspeed": 0.5, "range": 2.0, "rangeValue": 0.0,
       "ccDuration": 0.0, "ccValue": 0.0, "vfxResource": "vfx_turretRanged4", "turretResource": "resource_turretRanged4",
       "prototypeExtensions": {"displayName": "원거리 포탑 IV", "colorHex": "ffe17a", "tier": 4}
     }
