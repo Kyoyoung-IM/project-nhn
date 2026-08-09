@@ -2,7 +2,7 @@
   "meta": {
     "status": "PLACEHOLDER",
     "source": "Google Sheets: 1DNYhAyOK-8hTO4hKY_9cGGzvM-DoM99ttiObfkve59s / turret",
-    "note": "Read-only source snapshot updated 2026-08-08. Source row order is preserved; displayName, colorHex and tier are local visual prototype extensions; this branch uses indestructible towers."
+    "note": "Read-only source snapshot updated 2026-08-09. Source row order is preserved; displayName, colorHex and tier are local visual prototype extensions; this branch uses indestructible towers."
   },
   "rows": [
     {
@@ -19,13 +19,13 @@
     },
     {
       "turretId": "turretMelee3", "type": "MELEE", "nextTurretId": "turretMelee4", "isShop": false,
-      "basePrice": -1, "damage": 135.0, "attackspeed": 0.5, "range": 0.2, "rangeValue": 0.0,
+      "basePrice": -1, "damage": 135.0, "attackspeed": 1.0, "range": 0.2, "rangeValue": 0.0,
       "ccDuration": 0.0, "ccValue": 0.0, "vfxResource": "vfx_turretMelee3", "turretResource": "resource_turretMelee3",
       "prototypeExtensions": {"displayName": "근접 포탑 III", "colorHex": "ff9f68", "tier": 3}
     },
     {
       "turretId": "turretMelee4", "type": "MELEE", "nextTurretId": "-1", "isShop": false,
-      "basePrice": -1, "damage": 202.0, "attackspeed": 0.5, "range": 0.2, "rangeValue": 0.0,
+      "basePrice": -1, "damage": 202.0, "attackspeed": 1.0, "range": 0.2, "rangeValue": 0.0,
       "ccDuration": 0.0, "ccValue": 0.0, "vfxResource": "vfx_turretMelee4", "turretResource": "resource_turretMelee4",
       "prototypeExtensions": {"displayName": "근접 포탑 IV", "colorHex": "ff9f68", "tier": 4}
     },
@@ -61,19 +61,19 @@
     },
     {
       "turretId": "turretStun2", "type": "STUN", "nextTurretId": "turretStun3", "isShop": false,
-      "basePrice": -1, "damage": 45.0, "attackspeed": 1.25, "range": 2.0, "rangeValue": 2.2,
+      "basePrice": -1, "damage": 45.0, "attackspeed": 5.0, "range": 2.0, "rangeValue": 2.2,
       "ccDuration": 2.0, "ccValue": "100%", "vfxResource": "vfx_turretStun2", "turretResource": "resource_turretStun2",
       "prototypeExtensions": {"displayName": "기절 포탑 II", "colorHex": "79b8ff", "tier": 2}
     },
     {
       "turretId": "turretStun3", "type": "STUN", "nextTurretId": "turretStun4", "isShop": false,
-      "basePrice": -1, "damage": 67.0, "attackspeed": 1.25, "range": 2.0, "rangeValue": 2.2,
+      "basePrice": -1, "damage": 67.0, "attackspeed": 10.0, "range": 2.0, "rangeValue": 2.2,
       "ccDuration": 2.0, "ccValue": "100%", "vfxResource": "vfx_turretStun3", "turretResource": "resource_turretStun3",
       "prototypeExtensions": {"displayName": "기절 포탑 III", "colorHex": "79b8ff", "tier": 3}
     },
     {
       "turretId": "turretStun4", "type": "STUN", "nextTurretId": "-1", "isShop": false,
-      "basePrice": -1, "damage": 100.0, "attackspeed": 1.25, "range": 2.0, "rangeValue": 2.2,
+      "basePrice": -1, "damage": 100.0, "attackspeed": 20.0, "range": 2.0, "rangeValue": 2.2,
       "ccDuration": 2.0, "ccValue": "100%", "vfxResource": "vfx_turretStun4", "turretResource": "resource_turretStun4",
       "prototypeExtensions": {"displayName": "기절 포탑 IV", "colorHex": "79b8ff", "tier": 4}
     },
