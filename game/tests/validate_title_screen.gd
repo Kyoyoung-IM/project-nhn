@@ -1,6 +1,6 @@
 extends SceneTree
 
-# 타이틀에는 승인된 일러스트와 플레이어용 버튼 세 개만 노출하고 테스트 환경 진입 제어를 두지 않는지 검증한다.
+# 타이틀이 1920×1080 일러스트와 플레이어용 버튼 세 개만 노출하는지 검증한다.
 
 const TITLE_SCENE := preload("res://scenes/title_screen.tscn")
 
@@ -10,6 +10,18 @@ func _init() -> void:
 
 
 func _run() -> void:
+	for source_path in [
+		"res://scripts/title_screen.gd",
+		"res://scripts/prototype_game.gd",
+		"res://scenes/ui/game_hud.tscn",
+		"res://scenes/ui/options_menu.tscn",
+	]:
+		var source_text := FileAccess.get_file_as_string(source_path)
+		for removed_marker in ["--test-mode", "test_mode=", "TestMode", "TestBalancePanel"]:
+			if removed_marker in source_text:
+				_fail("removed test-mode marker remains in %s: %s" % [source_path, removed_marker])
+				return
+
 	var title := TITLE_SCENE.instantiate() as Control
 	root.add_child(title)
 	await process_frame
@@ -32,7 +44,11 @@ func _run() -> void:
 	if illustration.texture == null or illustration.texture.resource_path != "res://assets/illustration.png" \
 			or illustration.expand_mode != TextureRect.EXPAND_IGNORE_SIZE \
 			or illustration.stretch_mode != TextureRect.STRETCH_KEEP_ASPECT_CENTERED:
-		_fail("title illustration must fill its slot with centered 16:9 artwork without cropping")
+		_fail("title illustration must use centered 16:9 artwork without cropping")
+		return
+	if illustration_slot.position != Vector2.ZERO or illustration_slot.size != Vector2(1920.0, 1080.0) \
+			or illustration.position != Vector2.ZERO or illustration.size != Vector2(1920.0, 1080.0):
+		_fail("title illustration must fill the 1920x1080 viewport")
 		return
 	var visible_root_buttons: Array[Button] = []
 	for child in title.get_children():
@@ -43,7 +59,7 @@ func _run() -> void:
 		_fail("title screen must expose only game start, options and credits buttons")
 		return
 	if title.find_child("*Test*", true, false) != null or _tree_contains_text(title, "테스트"):
-		_fail("title screen must not expose a test-mode entry")
+		_fail("title screen must not contain removed test-mode controls")
 		return
 	if options_overlay.visible or credits_overlay.visible:
 		_fail("title overlays must be closed initially")
@@ -76,11 +92,11 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var game := current_scene
-	if game == null or game.name != "PrototypeGame" or bool(game.get("test_mode")):
-		_fail("game start must enter the regular game mode")
+	if game == null or game.name != "PrototypeGame":
+		_fail("game start must enter the game")
 		return
 
-	print("Title screen validation passed: PLAYER_HAS_NO_DIRECT_TEST_MODE_ENTRY")
+	print("Title screen validation passed: FULL_HD_ARTWORK_AND_PLAYER_BUTTONS_ONLY")
 	quit(0)
 
 

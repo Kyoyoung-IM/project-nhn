@@ -14,8 +14,6 @@
 - `../tests/validate_ranged_tier_progression.gd`: 원거리 포탑 Tier 1~4 단발·연발·레이저 규칙 헤드리스 검증
 - `../tests/validate_stun_tier_progression.gd`: 기절 포탑 Tier 1~4 단일·범위·라인·확률 규칙 헤드리스 검증
 - `../tests/validate_dot_tier_progression.gd`: 지속 포탑 Tier 1~4 화염구·전이·중첩·폭발 규칙 헤드리스 검증
-- `../tests/validate_balance_table_editing.gd`: 테스트 데이터 CSV·TSV·JSON 파싱과 행 추가·삭제 트랜잭션 검증
-- `../tests/validate_balance_editor_ui.gd`: 데이터 편집 모달의 행 추가·삭제·파싱·적용·원본 복원 흐름 검증
 
 JSON은 문법상 주석을 지원하지 않는다. 데이터 컬럼과 프로토타입 확장 필드 설명은 `res://data/README.md`에서 관리한다.
 
@@ -41,7 +39,7 @@ JSON은 문법상 주석을 지원하지 않는다. 데이터 컬럼과 프로�
 
 - `--auto-test-merge`: 낮 단계에서 같은 층의 동일 ID·Tier 터렛만 수동 머지되고, 층간·밤·다른 종류 머지가 거부되는지 검사한다.
 - `--auto-test-shop-merge`: 밤에도 상점 카드의 동일 ID·Tier 구매 머지만 성공하고, 호환되지 않는 점유 슬롯에서는 결제되지 않는지 검사한다.
-- `--tower-visual-test=DOT`: 테스트 환경에서 선택한 `MELEE/RANGED/DOT/SLOW/STUN` 한 종류의 Tier 1~4를 B1에 즉시 나란히 배치한다. Web에서는 `?tower_visual_test=DOT` 형식을 사용한다.
+- `--tower-visual-test=DOT`: 시각 검수용으로 선택한 `MELEE/RANGED/DOT/SLOW/STUN` 한 종류의 Tier 1~4를 B1에 즉시 나란히 배치한다. Web에서는 `?tower_visual_test=DOT` 형식을 사용한다.
 - 머지 결과는 `nextTurretId`의 행을 다시 로드하므로 공격력, 공격 주기, 사거리와 CC를 포함한 상위 Tier 스탯이 한 번에 교체된다.
 
 ## 웨이브 검증

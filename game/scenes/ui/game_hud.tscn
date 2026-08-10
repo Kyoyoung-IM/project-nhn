@@ -14,24 +14,8 @@
 [ext_resource type="Texture2D" uid="uid://c2sh6p1wvopaf" path="res://assets/ui/images/icon2.png" id="9_pause"]
 [ext_resource type="PackedScene" uid="uid://bibm7rj2pfhdd" path="res://scenes/ui/options_menu.tscn" id="10_options"]
 [ext_resource type="Texture2D" uid="uid://k7e1tf3yrk88" path="res://assets/ui/images/icon3.png" id="10_play"]
-[ext_resource type="PackedScene" path="res://scenes/ui/test_balance_panel.tscn" id="12_test"]
 [ext_resource type="FontFile" uid="uid://d4bssxj634h2e" path="res://assets/fonts/Jua-Regular.ttf" id="13_font"]
 [ext_resource type="FontFile" uid="uid://d04qwd7rn2ao0" path="res://assets/fonts/NotoSansKR.ttf" id="14_symbol"]
-
-[sub_resource type="StyleBoxFlat" id="StyleTestBadge"]
-bg_color = Color(0.85098, 0.294118, 0.333333, 1)
-border_width_left = 5
-border_width_top = 5
-border_width_right = 5
-border_width_bottom = 5
-border_color = Color(0.0901961, 0.0941176, 0.152941, 1)
-corner_radius_top_left = 18
-corner_radius_top_right = 18
-corner_radius_bottom_right = 18
-corner_radius_bottom_left = 18
-shadow_color = Color(0.02, 0.02, 0.04, 0.72)
-shadow_size = 6
-shadow_offset = Vector2(0, 5)
 
 [sub_resource type="StyleBoxEmpty" id="StyleInputEmpty"]
 
@@ -161,22 +145,6 @@ anchors_preset = 0
 offset_right = 1920.0
 offset_bottom = 120.0
 mouse_filter = 2
-
-[node name="TestModeBadge" type="Label" parent="Layout/TopControls" unique_id=197197827]
-layout_mode = 0
-offset_left = 1260.0
-offset_top = 38.0
-offset_right = 1420.0
-offset_bottom = 98.0
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0.07, 0.06, 0.11, 0.9)
-theme_override_constants/outline_size = 4
-theme_override_fonts/font = ExtResource("13_font")
-theme_override_font_sizes/font_size = 27
-theme_override_styles/normal = SubResource("StyleTestBadge")
-text = "TEST"
-horizontal_alignment = 1
-vertical_alignment = 1
 
 [node name="ActionBackplate" type="NinePatchRect" parent="Layout/TopControls" unique_id=984093334]
 layout_mode = 0
@@ -492,9 +460,6 @@ theme_override_colors/font_color = Color(0.960784, 0.968627, 1, 1)
 theme_override_colors/font_outline_color = Color(0.07, 0.06, 0.11, 0.9)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("13_font")
-
-[node name="TestBalancePanel" parent="Layout" unique_id=2087872267 instance=ExtResource("12_test")]
-layout_mode = 0
 
 [node name="GameClearOverlay" parent="Layout" unique_id=461404422 instance=ExtResource("9_game_clear")]
 layout_mode = 0

@@ -1,7 +1,7 @@
 extends Control
 
 # 플레이어에게는 일반 게임 시작과 타이틀 전용 옵션만 제공한다.
-# 명시적인 자동 검증 플래그는 기존 테스트 재현성을 위해 화면을 표시하지 않고 게임 장면으로 전달한다.
+# 자동 회귀검사와 타워 시각 검수 인자는 화면을 표시하지 않고 게임 장면으로 전달한다.
 
 const GAME_SCENE_PATH := "res://scenes/prototype_game.tscn"
 const AUTOMATED_TEST_PREFIX := "--auto-test-"
@@ -88,12 +88,12 @@ func _open_game() -> void:
 
 func _should_bypass_title_for_test() -> bool:
 	for argument in OS.get_cmdline_user_args():
-		if argument == "--test-mode" or argument.begins_with(AUTOMATED_TEST_PREFIX) or argument.begins_with(TOWER_VISUAL_TEST_PREFIX):
+		if argument.begins_with(AUTOMATED_TEST_PREFIX) or argument.begins_with(TOWER_VISUAL_TEST_PREFIX):
 			return true
 	if not OS.has_feature("web"):
 		return false
 	var query_string := str(JavaScriptBridge.eval("window.location.search", true))
 	for query_part in query_string.trim_prefix("?").split("&"):
-		if query_part == "test_mode=1" or query_part == "test_mode=true" or query_part.begins_with("tower_visual_test="):
+		if query_part.begins_with("tower_visual_test="):
 			return true
 	return false
