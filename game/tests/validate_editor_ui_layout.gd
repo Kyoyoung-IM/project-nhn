@@ -4,8 +4,6 @@ extends SceneTree
 
 const GAME_SCENE := preload("res://scenes/prototype_game.tscn")
 const MONSTER_SCENE := preload("res://scenes/entities/monster.tscn")
-const EDIT_CELL_SCENE := preload("res://scenes/ui/balance_edit_cell.tscn")
-const DELETE_BUTTON_SCENE := preload("res://scenes/ui/balance_row_delete_button.tscn")
 
 
 func _init() -> void:
@@ -70,8 +68,11 @@ func _run() -> void:
 		return
 
 	var options_menu := hud.get_node_or_null("Layout/OptionsMenu") as Control
-	if options_menu == null or options_menu.get_node_or_null("PanelArt") == null or options_menu.get_node_or_null("ContinueButton") == null or options_menu.get_node_or_null("TestModeButton") == null or options_menu.get_node_or_null("ResetButton") == null or options_menu.get_node_or_null("QuitButton") == null:
+	if options_menu == null or options_menu.get_node_or_null("PanelArt") == null or options_menu.get_node_or_null("ContinueButton") == null or options_menu.get_node_or_null("ResetButton") == null or options_menu.get_node_or_null("QuitButton") == null:
 		_fail("editable options menu scene is incomplete")
+		return
+	if options_menu.find_child("*Test*", true, false) != null:
+		_fail("removed test-mode controls remain in the options menu")
 		return
 	var options_dimmer := options_menu.get_node_or_null("Dimmer") as ColorRect
 	if options_dimmer == null or options_dimmer.position != Vector2.ZERO or options_dimmer.size != options_menu.size or not is_equal_approx(options_dimmer.color.a, 128.0 / 255.0):
@@ -96,20 +97,9 @@ func _run() -> void:
 	if hud.get_node_or_null("Layout/SellZoneFeedback") != null:
 		_fail("removed sell feedback must not remain in the HUD")
 		return
-	var test_panel := hud.get_node_or_null("Layout/TestBalancePanel") as Control
-	if test_panel == null or test_panel.get_node_or_null("SidePanel/WaveSpinBox") == null or test_panel.get_node_or_null("EditorOverlay/TableScroll") == null or test_panel.get_node_or_null("EditorOverlay/AddRowButton") == null or test_panel.get_node_or_null("EditorOverlay/ParseInput") == null or test_panel.get_node_or_null("EditorOverlay/ParseButton") == null:
-		_fail("editable test balance panel scene is incomplete")
+	if hud.get_node_or_null("Layout/TestBalancePanel") != null or hud.get_node_or_null("Layout/TopControls/TestModeBadge") != null:
+		_fail("removed test-mode HUD remains instantiated")
 		return
-	var edit_cell := EDIT_CELL_SCENE.instantiate() as LineEdit
-	if edit_cell == null or edit_cell.get_theme_stylebox("normal") == null or edit_cell.get_theme_font("font") == null:
-		_fail("editable balance table cell template is incomplete")
-		return
-	edit_cell.free()
-	var delete_button := DELETE_BUTTON_SCENE.instantiate() as Button
-	if delete_button == null or delete_button.get_theme_stylebox("normal") == null:
-		_fail("editable balance row delete template is incomplete")
-		return
-	delete_button.free()
 
 	var tower_slots: Array = game.get("tower_slots")
 	if tower_slots.is_empty() or (tower_slots[0] as Node).get_node_or_null("Visual/PlusLabel") == null or (tower_slots[0] as Node).get_node_or_null("CollisionShape2D") == null:
@@ -188,7 +178,7 @@ func _run() -> void:
 		_fail("game-over restart did not return to the ready phase")
 		return
 
-	print("Editable HUD layout validation passed: ALL_PLAYER_AND_TEST_UI_SCENES_READY")
+	print("Editable HUD layout validation passed: PLAYER_UI_SCENES_READY")
 	quit(0)
 
 

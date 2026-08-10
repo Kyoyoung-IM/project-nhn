@@ -28,8 +28,6 @@ const BATTLEFIELD_OVERVIEW_GROUND_SCREEN_Y := 230.462
 const TOWER_SLOT_DROP_RADIUS := 120.0
 # 플레이어가 전투 중 선택할 수 있는 게임 진행 배속이다.
 const GAME_SPEED_MULTIPLIERS := [1, 2, 3]
-# 테스트 환경은 시작 보상 없이 일반 조건을 사용하되 빠른 반복 확인용 추가 배속은 유지한다.
-const TEST_GAME_SPEED_MULTIPLIERS := [1, 3, 5, 10]
 # URL 또는 사용자 인자로 특정 종류의 Tier 1~4를 즉시 배치하는 시각 검수 전용 ID 목록이다.
 const TOWER_VISUAL_TEST_IDS := {
 	"MELEE": ["turretMelee1", "turretMelee2", "turretMelee3", "turretMelee4"],
@@ -111,10 +109,6 @@ var automated_test_attack_styles: bool = false
 var automated_test_wave_features: bool = false
 var automated_test_merge: bool = false
 var automated_test_battlefield_overview: bool = false
-var automated_test_test_environment: bool = false
-
-# 플레이어와 Codex가 같은 샌드박스를 재현하도록 일반 자동 테스트와 구분한 테스트 환경 플래그다.
-var test_mode: bool = false
 var tower_visual_test_type: String = ""
 var automated_test_elapsed_sec: float = 0.0
 
@@ -147,15 +141,12 @@ var night_frame: TextureRect
 var gold_gain_base_position := Vector2.ZERO
 var options_overlay: Control
 var options_menu_open: bool = false
-var options_test_mode_button: Button
 var game_clear_overlay: PrototypeGameClearOverlay
 var game_clear_restart_button: Button
 var game_over_overlay: Control
 var game_over_restart_button: Button
 var game_over_quit_button: Button
 var game_over_tween: Tween
-var test_mode_badge: Label
-var test_balance_panel: PrototypeTestBalancePanel
 
 # CanvasLayer는 Node2D 변환을 상속하지 않으므로 별도로 보관해 전장과 같은 중앙 오프셋을 적용한다.
 var interface_canvas: CanvasLayer
@@ -176,7 +167,7 @@ var shop_drag_target_slot: PrototypeTowerSlot = null
 # 명령줄 테스트 플래그를 해석하고, 데이터→UI→슬롯→첫 정비 단계 순서로 초기화한다.
 func _ready() -> void:
 	var user_args := OS.get_cmdline_user_args()
-	automated_test_mode = "--auto-test-victory" in user_args or "--auto-test-defeat" in user_args or "--auto-test-economy" in user_args or "--auto-test-drag" in user_args or "--auto-test-shop-drag" in user_args or "--auto-test-shop-merge" in user_args or "--auto-test-wave-shop" in user_args or "--auto-test-melee-attack" in user_args or "--auto-test-attack-styles" in user_args or "--auto-test-wave-features" in user_args or "--auto-test-merge" in user_args or "--auto-test-battlefield-overview" in user_args or "--auto-test-test-environment" in user_args
+	automated_test_mode = "--auto-test-victory" in user_args or "--auto-test-defeat" in user_args or "--auto-test-economy" in user_args or "--auto-test-drag" in user_args or "--auto-test-shop-drag" in user_args or "--auto-test-shop-merge" in user_args or "--auto-test-wave-shop" in user_args or "--auto-test-melee-attack" in user_args or "--auto-test-attack-styles" in user_args or "--auto-test-wave-features" in user_args or "--auto-test-merge" in user_args or "--auto-test-battlefield-overview" in user_args
 	automated_test_expects_defeat = "--auto-test-defeat" in user_args
 	automated_test_economy = "--auto-test-economy" in user_args
 	automated_test_drag = "--auto-test-drag" in user_args
@@ -188,9 +179,7 @@ func _ready() -> void:
 	automated_test_wave_features = "--auto-test-wave-features" in user_args
 	automated_test_merge = "--auto-test-merge" in user_args
 	automated_test_battlefield_overview = "--auto-test-battlefield-overview" in user_args
-	automated_test_test_environment = "--auto-test-test-environment" in user_args
 	tower_visual_test_type = _requested_tower_visual_test_type(user_args)
-	test_mode = "--test-mode" in user_args or automated_test_test_environment or _web_query_requests_test_mode() or not tower_visual_test_type.is_empty()
 	database = DatabaseScript.new() as PrototypeDatabase
 	if database == null or not database.load_all():
 		push_error("Prototype database could not be loaded.")
@@ -230,17 +219,6 @@ func _load_editor_battlefield_layout() -> bool:
 	return true
 
 
-# Web 빌드는 명령줄 인자를 받을 수 없으므로 URL의 test_mode=1을 같은 런타임 플래그로 변환한다.
-func _web_query_requests_test_mode() -> bool:
-	if not OS.has_feature("web"):
-		return false
-	var query_string := str(JavaScriptBridge.eval("window.location.search", true))
-	for query_part in query_string.trim_prefix("?").split("&"):
-		if query_part == "test_mode=1" or query_part == "test_mode=true":
-			return true
-	return false
-
-
 # `?tower_visual_test=DOT` 또는 `--tower-visual-test=DOT` 값을 허용된 5종으로 제한한다.
 func _requested_tower_visual_test_type(user_args: PackedStringArray) -> String:
 	var requested_type := ""
@@ -264,7 +242,7 @@ func _populate_tower_visual_test() -> void:
 
 # 최초 낮 카운트다운 또는 밤의 기준시간·몬스터 스폰을 매 프레임 처리한다.
 func _process(delta: float) -> void:
-	if options_menu_open or _is_test_editor_open():
+	if options_menu_open:
 		return
 	if automated_test_mode:
 		automated_test_elapsed_sec += delta
@@ -276,8 +254,7 @@ func _process(delta: float) -> void:
 			return
 
 	if phase == Phase.READY:
-		# Test mode advances waves only through the explicit start controls.
-		if not test_mode and not automated_test_mode and tower_visual_test_type.is_empty():
+		if not automated_test_mode and tower_visual_test_type.is_empty():
 			var previous_second := ceili(preparation_remaining_sec)
 			preparation_remaining_sec = maxf(0.0, preparation_remaining_sec - delta)
 			if ceili(preparation_remaining_sec) != previous_second:
@@ -293,7 +270,7 @@ func _process(delta: float) -> void:
 	# 마지막 웨이브에는 다음 웨이브가 없으므로 타이머를 0에 고정하고 보스 처치/최심부 도달 판정을 기다린다.
 	if wave_remaining_sec > 0.0:
 		wave_remaining_sec = maxf(0.0, wave_remaining_sec - delta)
-		if wave_remaining_sec <= 0.0 and not test_mode and current_wave_number < database.define_int("totalWaveCount", 1):
+		if wave_remaining_sec <= 0.0 and current_wave_number < database.define_int("totalWaveCount", 1):
 			_start_next_wave_immediately()
 			return
 
@@ -305,10 +282,10 @@ func _process(delta: float) -> void:
 			# 전체 진행 테스트는 시간값 자체를 데이터 테스트에서 검증하고, 실행 시간은 개체 간격으로 단축한다.
 			spawn_cooldown_sec += minf(next_delay_sec, database.define_float("monsterSpawnInterval", 0.4)) if automated_test_mode else next_delay_sec
 
-# 일반 플레이는 실행마다 다른 시드를 쓰고, 테스트와 --shop-seed=<숫자> 실행은 고정 시드로 재현한다.
+# 일반 플레이는 실행마다 다른 시드를 쓰고, 자동·시각 검수와 --shop-seed=<숫자> 실행은 고정 시드로 재현한다.
 func _configure_shop_rng() -> void:
 	var fallback_seed := database.extension_int("rngSeed", 20260803)
-	if automated_test_mode or test_mode:
+	if automated_test_mode or not tower_visual_test_type.is_empty():
 		shop_rng.seed = fallback_seed
 		return
 	for argument in OS.get_cmdline_user_args():
@@ -321,10 +298,6 @@ func _configure_shop_rng() -> void:
 
 # 정비 시간의 마우스 누름·이동·놓기를 상점 구매 드래그 또는 설치 터렛 이동으로 변환한다.
 func _input(event: InputEvent) -> void:
-	# The balance editor is a strict modal: only its own Controls receive input until Close is pressed.
-	# Do not mark the event handled here because that would also block the modal's buttons and fields.
-	if _is_test_editor_open():
-		return
 	# ESC는 상점 사용 가능 여부와 관계없이 옵션 창을 열고 닫는다.
 	if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed and not event.echo:
 		if not automated_test_mode:
@@ -765,7 +738,6 @@ func _build_interface() -> void:
 	wave_label = day_night_hud.get_node("WaveLabel") as Label
 
 	var top_controls := layout.get_node("TopControls") as Control
-	test_mode_badge = top_controls.get_node("TestModeBadge") as Label
 	action_button_backplate = top_controls.get_node("ActionBackplate") as Control
 	action_button = top_controls.get_node("ActionButton") as Button
 	action_button_label = top_controls.get_node("ActionLabel") as Label
@@ -796,7 +768,6 @@ func _build_interface() -> void:
 	game_over_quit_button.pressed.connect(_on_game_over_quit_pressed)
 	game_clear_restart_button.pressed.connect(_on_game_clear_restart_pressed)
 	_bind_options_menu(layout)
-	_bind_test_balance_panel(layout)
 
 	# 위치·폰트·색·버튼 상태 스타일은 game_hud.tscn에서 편집하고 여기서는 신호와 동적 문구만 연결한다.
 	action_button.pressed.connect(_on_action_button_pressed)
@@ -819,41 +790,16 @@ func _build_interface() -> void:
 	_update_speed_controls()
 
 
-# 테스트 옵션과 데이터 편집 창은 game_hud.tscn에 포함된 편집 가능 씬에서 참조만 연결한다.
-func _bind_test_balance_panel(layout: Control) -> void:
-	test_balance_panel = layout.get_node("TestBalancePanel") as PrototypeTestBalancePanel
-	test_balance_panel.setup(database)
-	test_balance_panel.grant_gold_requested.connect(_on_test_grant_gold_requested)
-	test_balance_panel.start_wave_requested.connect(_on_test_start_wave_requested)
-	test_balance_panel.runtime_data_changed.connect(_on_test_runtime_data_changed)
-	test_balance_panel.editor_visibility_changed.connect(_on_test_editor_visibility_changed)
-	_update_test_mode_ui()
-
-
-# Opening the modal cancels any half-finished battlefield drag so it cannot resume after closing.
-func _on_test_editor_visibility_changed(opened: bool) -> void:
-	if not opened:
-		return
-	_cancel_shop_card_drag()
-	_cancel_tower_drag()
-
-
-func _is_test_editor_open() -> bool:
-	return test_balance_panel != null and test_balance_panel.is_editor_open()
-
 # ESC 옵션 창의 모든 정적 노드는 options_menu.tscn에서 편집하고 여기서는 신호만 연결한다.
 func _bind_options_menu(layout: Control) -> void:
 	options_overlay = layout.get_node("OptionsMenu") as Control
 	var continue_button := options_overlay.get_node("ContinueButton") as Button
-	options_test_mode_button = options_overlay.get_node("TestModeButton") as Button
 	var reset_button := options_overlay.get_node("ResetButton") as Button
 	var quit_button := options_overlay.get_node("QuitButton") as Button
 	continue_button.pressed.connect(_on_options_continue_pressed)
-	options_test_mode_button.pressed.connect(_on_options_test_mode_pressed)
 	reset_button.pressed.connect(_on_options_reset_pressed)
 	quit_button.pressed.connect(_on_options_quit_pressed)
 	options_overlay.connect("escape_pressed", _on_options_continue_pressed)
-	_update_test_mode_ui()
 
 
 # 모달 노출과 SceneTree 일시 정지를 한곳에서 함께 전환해 ESC와 계속하기 동작을 일치시킨다.
@@ -877,18 +823,6 @@ func _on_pause_button_pressed() -> void:
 
 func _on_options_continue_pressed() -> void:
 	_set_options_menu_visible(false)
-
-
-# 일반↔테스트 환경 전환은 현재 판을 폐기하고 각 모드의 초기 골드·상점 상태로 새로 시작한다.
-func _on_options_test_mode_pressed() -> void:
-	_set_options_menu_visible(false)
-	Engine.time_scale = 1.0
-	test_mode = not test_mode
-	# 테스트 세션의 런타임 편집값이 일반 모드나 다음 테스트 세션으로 유출되지 않게 원본을 복원한다.
-	database.reset_all_balance_tables()
-	game_speed_multiplier = 1
-	_reset_game()
-	_update_test_mode_ui()
 
 
 func _on_options_reset_pressed() -> void:
@@ -954,40 +888,38 @@ func _set_game_clear_visible(show_overlay: bool, instant: bool = false) -> void:
 	game_clear_overlay.set_result_visible(show_overlay, instant)
 
 
-# 일반 밤은 1→2→3배, 테스트 환경의 밤은 1→3→5→10배 순서로 순환한다.
+# 밤에는 1→2→3배 순서로 순환한다.
 func _on_speed_button_pressed() -> void:
 	if phase != Phase.WAVE or automated_test_mode:
 		return
-	var available_speeds: Array = TEST_GAME_SPEED_MULTIPLIERS if test_mode else GAME_SPEED_MULTIPLIERS
-	var current_index := available_speeds.find(game_speed_multiplier)
-	var next_index := (current_index + 1) % available_speeds.size()
-	game_speed_multiplier = int(available_speeds[next_index])
+	var current_index := GAME_SPEED_MULTIPLIERS.find(game_speed_multiplier)
+	var next_index := (current_index + 1) % GAME_SPEED_MULTIPLIERS.size()
+	game_speed_multiplier = int(GAME_SPEED_MULTIPLIERS[next_index])
 	Engine.time_scale = float(game_speed_multiplier)
 	_update_speed_controls()
 
 
-# 1~3배속은 진행 픽토그램 개수로, 테스트 전용 고배속만 숫자로 표시한다.
+# 1~3배속은 진행 픽토그램 개수로 표시한다.
 func _update_speed_controls() -> void:
 	if speed_button == null:
 		return
-	var pictogram_speed := game_speed_multiplier <= 3
 	speed_button.text = _get_speed_display_text()
 	speed_button.visible = phase == Phase.WAVE
 	if speed_button_backplate != null:
 		speed_button_backplate.visible = speed_button.visible
 	if speed_icon_left != null:
-		speed_icon_left.visible = speed_button.visible and pictogram_speed and game_speed_multiplier == 3
+		speed_icon_left.visible = speed_button.visible and game_speed_multiplier == 3
 	if speed_icon_middle != null:
-		speed_icon_middle.visible = speed_button.visible and pictogram_speed and game_speed_multiplier != 2
+		speed_icon_middle.visible = speed_button.visible and game_speed_multiplier != 2
 	if speed_icon_right != null:
-		speed_icon_right.visible = speed_button.visible and pictogram_speed and game_speed_multiplier == 3
+		speed_icon_right.visible = speed_button.visible and game_speed_multiplier == 3
 	if speed_icon_two_left != null:
-		speed_icon_two_left.visible = speed_button.visible and pictogram_speed and game_speed_multiplier == 2
+		speed_icon_two_left.visible = speed_button.visible and game_speed_multiplier == 2
 	if speed_icon_two_right != null:
-		speed_icon_two_right.visible = speed_button.visible and pictogram_speed and game_speed_multiplier == 2
+		speed_icon_two_right.visible = speed_button.visible and game_speed_multiplier == 2
 	if speed_button_label != null:
-		speed_button_label.text = speed_button.text if not pictogram_speed else ""
-		speed_button_label.visible = speed_button.visible and not pictogram_speed
+		speed_button_label.text = ""
+		speed_button_label.visible = false
 	speed_button.disabled = phase != Phase.WAVE or automated_test_mode
 	if pause_button != null:
 		pause_button.visible = true
@@ -1004,75 +936,7 @@ func _get_speed_display_text() -> String:
 			return "▶▶"
 		3:
 			return "▶▶▶"
-		_:
-			return "×%d" % game_speed_multiplier
-
-
-# 테스트 배지와 옵션 버튼 문구를 현재 모드에 맞춰 동시에 갱신한다.
-func _update_test_mode_ui() -> void:
-	if test_mode_badge != null:
-		test_mode_badge.visible = test_mode
-	if options_test_mode_button != null:
-		options_test_mode_button.text = "일반 모드로 돌아가기" if test_mode else "테스트 환경 시작"
-	if test_balance_panel != null:
-		test_balance_panel.set_test_mode_visible(test_mode)
-
-
-# 테스트 보상은 진입 시 자동 지급하지 않고 우측 패널 버튼을 누를 때마다 정확히 9999 골드를 더한다.
-func _on_test_grant_gold_requested(amount: int) -> void:
-	if not test_mode:
-		return
-	gold += maxi(0, amount)
-	_show_gold_gain_feedback(maxi(0, amount))
-	_update_interface()
-	_update_shop_cards()
-
-
-# 선택한 웨이브의 스폰 일정으로 전장을 정리하고 즉시 밤을 시작한다. 설치 타워와 현재 골드는 보존한다.
-func _on_test_start_wave_requested(wave_number: int) -> void:
-	if not test_mode:
-		return
-	var total_wave_count := maxi(1, database.define_int("totalWaveCount", 1))
-	current_wave_number = clampi(wave_number, 1, total_wave_count)
-	current_wave_spawn_entries = database.get_wave_spawn_entries("wave%d" % current_wave_number)
-	if current_wave_spawn_entries.is_empty():
-		push_error("Test wave has no SpawnTable entries: wave%d" % current_wave_number)
-		return
-	_clear_transient_combat_effects()
-	_start_wave(true)
-
-
-# 런타임 테이블 변경을 이미 배치되거나 생성된 오브젝트와 현재 UI에 필요한 범위까지 즉시 동기화한다.
-func _on_test_runtime_data_changed(table_name: String) -> void:
-	if not test_mode:
-		return
-	if table_name.is_empty() or table_name == "Turret":
-		for tower in towers:
-			if is_instance_valid(tower):
-				tower.apply_runtime_balance(database.get_turret_data(tower.turret_id))
-		_refresh_current_shop_card_data()
-	if table_name.is_empty() or table_name == "Monster":
-		for monster in monsters:
-			if is_instance_valid(monster):
-				monster.apply_runtime_balance(database.get_monster_data(monster.monster_id))
-	if table_name.is_empty() or table_name == "Define" or table_name == "SpawnTable":
-		var total_wave_count := maxi(1, database.define_int("totalWaveCount", 1))
-		current_wave_number = clampi(current_wave_number, 1, total_wave_count)
-		current_wave_spawn_entries = database.get_wave_spawn_entries("wave%d" % current_wave_number)
-		if phase == Phase.WAVE:
-			next_spawn_index = mini(next_spawn_index, current_wave_spawn_entries.size())
-			spawned_count = mini(spawned_count, current_wave_spawn_entries.size())
-	if table_name.is_empty() or table_name == "ShopGacha":
-		# 확률 변경은 현재 카드를 강제로 바꾸지 않고 다음 리롤부터 사용한다.
-		pass
-	_update_interface()
-	_update_shop_cards()
-
-
-# 현재 상점의 추첨 결과 ID는 유지하고 가격·공격 정보만 수정된 Turret 데이터로 다시 그린다.
-func _refresh_current_shop_card_data() -> void:
-	for card_index in mini(shop_cards.size(), shop_turret_ids.size()):
-		shop_cards[card_index].set_tower_data(database.get_turret_data(shop_turret_ids[card_index]))
+	return "▶"
 
 
 # Web 캔버스가 넓거나 높아질 때 1920×1080 게임 영역을 남는 축의 중앙으로 이동한다.
@@ -1202,9 +1066,6 @@ func _start_wave(clear_existing_monsters: bool = true) -> void:
 
 # 테스트 종류에 필요한 터렛을 자동 배치한 뒤 정비 시간을 건너뛰고 웨이브를 시작한다.
 func _start_automated_test() -> void:
-	if automated_test_test_environment:
-		_run_test_environment_automated_test()
-		return
 	if automated_test_battlefield_overview:
 		_run_battlefield_overview_automated_test()
 		return
@@ -1240,95 +1101,6 @@ func _start_automated_test() -> void:
 		for slot in tower_slots:
 			_place_tower(slot, false, "turretRanged4")
 	_start_wave()
-
-
-# 테스트 전용 환경이 일반 시작 조건, 수동 보상·웨이브 점프·런타임 편집과 기존 고배속을 함께 제공하는지 검증한다.
-func _run_test_environment_automated_test() -> void:
-	var normal_start_gold_ok := gold == database.define_int("initialGold", 100)
-	var expected_test_shop := database.all_shop_turret_ids()
-	var full_shop_ok := shop_turret_ids == expected_test_shop and shop_turret_ids.size() == shop_cards.size()
-	var panel_visible_ok := test_balance_panel != null and test_balance_panel.visible
-	var fixed_overview_position := _battlefield_overview_position()
-	test_balance_panel.call("_open_table", "Turret")
-	var modal_open_ok := test_balance_panel.is_editor_open() and get_tree().paused
-	var modal_focus_ok := get_viewport().gui_get_focus_owner() == test_balance_panel.editor_overlay
-	var escape_event := InputEventKey.new()
-	escape_event.keycode = KEY_ESCAPE
-	escape_event.pressed = true
-	_input(escape_event)
-	var modal_escape_blocked_ok := test_balance_panel.is_editor_open() and not options_menu_open
-	var wheel_event := InputEventMouseButton.new()
-	wheel_event.button_index = MOUSE_BUTTON_WHEEL_DOWN
-	wheel_event.pressed = true
-	_input(wheel_event)
-	var modal_navigation_blocked_ok := battlefield_world.position == fixed_overview_position \
-		and battlefield_background.position == fixed_overview_position
-	test_balance_panel.call("_close_editor")
-	var modal_close_ok := not test_balance_panel.is_editor_open() and not get_tree().paused
-	var preparation_before_manual_step := preparation_remaining_sec
-	_process(1.0)
-	var manual_ready_ok := phase == Phase.READY and is_equal_approx(preparation_remaining_sec, preparation_before_manual_step)
-	_on_test_grant_gold_requested(9999)
-	var manual_gold_ok := gold == database.define_int("initialGold", 100) + 9999
-	_on_reroll_button_pressed()
-	var reroll_full_shop_ok := shop_turret_ids == expected_test_shop
-	var original_damage := float(database.get_turret_data("turretMelee1").get("damage", 0.0))
-	var edit_errors := database.apply_balance_edits("Turret", [{"row_id": "turretMelee1", "column": "damage", "value": str(original_damage + 7.0)}])
-	_on_test_runtime_data_changed("Turret")
-	var runtime_edit_ok := edit_errors.is_empty() and is_equal_approx(float(database.get_turret_data("turretMelee1").get("damage", 0.0)), original_damage + 7.0)
-	var source_difference_detected_ok := database.balance_value_differs_from_source("Turret", "turretMelee1", "damage", str(original_damage + 7.0))
-	database.reset_balance_table("Turret")
-	_on_test_runtime_data_changed("Turret")
-	var source_reset_ok := is_equal_approx(float(database.get_turret_data("turretMelee1").get("damage", 0.0)), original_damage)
-	var source_difference_cleared_ok := not database.balance_value_differs_from_source("Turret", "turretMelee1", "damage", str(original_damage))
-	_on_test_start_wave_requested(2)
-	var wave_jump_ok := current_wave_number == 2 and phase == Phase.WAVE and not current_wave_spawn_entries.is_empty()
-	wave_remaining_sec = 0.01
-	_process(0.02)
-	var manual_next_wave_ok := current_wave_number == 2 and phase == Phase.WAVE and is_zero_approx(wave_remaining_sec)
-	# 실제 버튼 경로를 열어 테스트 배속이 3→5→10→1로 순환하는지 확인한다.
-	automated_test_mode = false
-	var observed_speed_cycle: Array[int] = []
-	var observed_speed_labels: Array[String] = []
-	for _step in 4:
-		_on_speed_button_pressed()
-		observed_speed_cycle.append(game_speed_multiplier)
-		observed_speed_labels.append(speed_button.text)
-	var speed_values_ok := TEST_GAME_SPEED_MULTIPLIERS == [1, 3, 5, 10] \
-		and observed_speed_cycle == [3, 5, 10, 1] \
-		and observed_speed_labels == ["▶▶▶", "×5", "×10", "▶"] \
-		and is_equal_approx(Engine.time_scale, 1.0)
-	automated_test_mode = true
-	var test_button_ok := options_test_mode_button != null and options_test_mode_button.text == "일반 모드로 돌아가기"
-	var passed := test_mode \
-		and normal_start_gold_ok \
-		and full_shop_ok \
-		and reroll_full_shop_ok \
-		and modal_open_ok \
-		and modal_focus_ok \
-		and modal_escape_blocked_ok \
-		and modal_navigation_blocked_ok \
-		and modal_close_ok \
-		and manual_ready_ok \
-		and panel_visible_ok \
-		and manual_gold_ok \
-		and runtime_edit_ok \
-		and source_difference_detected_ok \
-		and source_reset_ok \
-		and source_difference_cleared_ok \
-		and wave_jump_ok \
-		and manual_next_wave_ok \
-		and test_mode_badge != null \
-		and test_mode_badge.visible \
-		and speed_values_ok \
-		and test_button_ok
-	if passed:
-		print("Automated test environment passed: MANUAL_WAVES_FULL_SHOP_RUNTIME_TABLE_SPEED_10X")
-	else:
-		push_error("Automated test environment failed: normal=%s full_shop=%s reroll_shop=%s modal=%s focus=%s escape=%s navigation=%s close=%s manual_ready=%s panel=%s gold=%s edit=%s diff=%s reset=%s diff_clear=%s wave=%s manual_next=%s speed=%s button=%s" % [normal_start_gold_ok, full_shop_ok, reroll_full_shop_ok, modal_open_ok, modal_focus_ok, modal_escape_blocked_ok, modal_navigation_blocked_ok, modal_close_ok, manual_ready_ok, panel_visible_ok, manual_gold_ok, runtime_edit_ok, source_difference_detected_ok, source_reset_ok, source_difference_cleared_ok, wave_jump_ok, manual_next_wave_ok, speed_values_ok, test_button_ok])
-	Engine.time_scale = 1.0
-	get_tree().quit(0 if passed else 1)
-
 
 # 경로와 수직으로 떨어진 근접 포탑이 같은 층·수평 사거리 안의 적을 찾아 실제 피해를 주는지 검증한다.
 func _run_melee_attack_automated_test() -> void:
@@ -2085,7 +1857,6 @@ func _reset_game() -> void:
 # reset_run=false일 때는 기존 골드와 살아 있는 터렛을 보존한다.
 func _begin_preparation(reset_run: bool) -> void:
 	if reset_run:
-		# 테스트 모드도 일반 모드와 같은 데이터 시작 골드를 사용하고 추가 골드는 우측 패널에서 수동 지급한다.
 		gold = database.define_int("initialGold", 100)
 	reroll_count = 0
 	preparation_remaining_sec = database.define_float("prepareTimeSec", 20.0)
@@ -2099,8 +1870,7 @@ func _begin_preparation(reset_run: bool) -> void:
 
 # ShopGacha 확률로 카드 ID를 새로 뽑고 카드에 타입·능력치·가격을 표시한다.
 func _refresh_shop_cards() -> void:
-	# Test mode exposes every Tier 1 type once; normal mode keeps the ShopGacha roll.
-	shop_turret_ids = database.all_shop_turret_ids() if test_mode else database.roll_shop_turret_ids(shop_rng, shop_cards.size())
+	shop_turret_ids = database.roll_shop_turret_ids(shop_rng, shop_cards.size())
 	# Keep the UI safe if a malformed table temporarily provides fewer rows than card slots.
 	while shop_turret_ids.size() < shop_cards.size():
 		shop_turret_ids.append(database.first_shop_turret_id())
